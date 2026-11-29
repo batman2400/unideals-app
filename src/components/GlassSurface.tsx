@@ -36,10 +36,11 @@ type Preset = {
 
 const PRESETS: Record<GlassVariant, Preset> = {
   bar: {
-    glassTint: "rgba(252, 249, 248, 0.28)",
+    // A faint tint only: a heavy cream tint on a cream app hides the glass.
+    glassTint: "rgba(255, 255, 255, 0.10)",
     glassScheme: "light",
-    blurTint: "systemChromeMaterialLight",
-    blurIntensity: 72,
+    blurTint: "systemThinMaterialLight",
+    blurIntensity: 60,
     border: "rgba(178, 178, 177, 0.55)",
     solid: "rgba(255, 255, 255, 0.94)",
   },
