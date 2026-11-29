@@ -288,7 +288,7 @@ function handleAppStateChange(state: AppStateStatus): void {
 if (canUseNativeStorage) {
   AppState.addEventListener("change", handleAppStateChange);
   if (isSupabaseConfigured) {
-    handleAppStateChange(AppState.currentState);
+    handleAppStateChange((AppState.currentState ?? "active") as AppStateStatus);
   }
 }
 

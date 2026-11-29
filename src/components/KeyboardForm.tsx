@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 /**
  * Keeps the focused field above the keyboard.
  *
@@ -159,15 +160,18 @@ type KeyboardFormScrollProps = ScrollViewProps & {
   children?: ReactNode;
 };
 
-export const KeyboardFormScroll = forwardRef<ScrollView, KeyboardFormScrollProps>(
+export const KeyboardFormScroll = forwardRef<
+  ScrollViewInstance,
+  KeyboardFormScrollProps
+>(
   function KeyboardFormScroll(
     { style, contentContainerStyle, children, ...rest },
     ref,
   ) {
-    const innerRef = useRef<ScrollView>(null);
+    const innerRef = useRef<ScrollViewInstance>(null);
     const keyboardInset = useKeyboardScroll(innerRef);
 
-    useImperativeHandle(ref, () => innerRef.current as ScrollView);
+    useImperativeHandle(ref, () => innerRef.current as ScrollViewInstance);
 
     return (
       <ScrollView

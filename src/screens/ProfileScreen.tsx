@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 import { Image } from "expo-image";
 import { useRouter, type Href } from "expo-router";
 import {
@@ -70,7 +71,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const keyboardInset = useKeyboardScroll(scrollRef);
   // Settings is a short page. Keep the pill pinned so Sign out can always
   // scroll clear of it, on a small phone and with the student pass expanded.

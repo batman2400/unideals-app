@@ -13,7 +13,6 @@ import {
 import { Dimensions, Keyboard } from "react-native";
 import {
   Easing,
-  runOnJS,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,

@@ -236,7 +236,7 @@ export function UniversityPicker({
                       University not listed? Verify with a student ID
                     </Text>
                   </Pressable>
-                ) : null
+                ) : undefined
               }
               renderItem={({ item }) => {
                 const isActive = item.name === value;

@@ -1,3 +1,4 @@
+import type { TextInputInstance } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { ChevronLeft, Search } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -82,7 +83,7 @@ export default function SearchScreen() {
   const { leaveSearch } = useTabBarMotion();
   const onScroll = useTabBarCollapseScrollHandler();
   const showTabBar = useShowTabBar();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const { deals, isLoading: dealsLoading, isRefreshing: dealsRefreshing, error: dealsError, refresh: refreshDeals } =
     useDeals();
@@ -387,7 +388,7 @@ export default function SearchScreen() {
                   }}
                 />
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <EmptyState

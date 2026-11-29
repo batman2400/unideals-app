@@ -124,7 +124,7 @@ export default function AdminPerksScreen() {
           </View>
         }
         ListEmptyComponent={
-          unavailable ? null : (
+          unavailable ? undefined : (
             <Text style={styles.empty}>No student perks yet.</Text>
           )
         }

@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import Animated, {
   interpolate,
-  runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
@@ -17,6 +16,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { FloatingTabBarBackground } from "@/components/FloatingTabBarBackground";
 import { SearchChip } from "@/components/SearchChip";
@@ -43,7 +43,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function FloatingTabBar({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
 }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -129,7 +130,7 @@ export function FloatingTabBar({
     () => collapsed.value > 0.6 || keyboardVisible.value > 0.6,
     (hidden, previous) => {
       if (hidden !== previous) {
-        runOnJS(setBarHidden)(hidden);
+        scheduleOnRN(setBarHidden, hidden);
       }
     },
   );
@@ -150,7 +151,8 @@ export function FloatingTabBar({
       route={item.route}
       focused={!onSearch && state.index === item.index}
       descriptor={descriptors[item.route.key]}
-      navigation={navigation}
+      emitter={emitter}
+      navigateToTab={navigateToTab}
       onSearch={onSearch}
       onLeaveSearch={leaveSearch}
       pillWidth={barLayout.pillWidth}
@@ -186,7 +188,8 @@ function TabItem({
   route,
   focused,
   descriptor,
-  navigation,
+  emitter,
+  navigateToTab,
   onSearch,
   onLeaveSearch,
   pillWidth,
@@ -195,7 +198,8 @@ function TabItem({
   route: TabRoute;
   focused: boolean;
   descriptor: FloatingTabBarProps["descriptors"][string] | undefined;
-  navigation: FloatingTabBarProps["navigation"];
+  emitter: FloatingTabBarProps["emitter"];
+  navigateToTab: FloatingTabBarProps["navigateToTab"];
   onSearch: boolean;
   onLeaveSearch: (tabName: string) => void;
   pillWidth: number;
@@ -241,13 +245,13 @@ function TabItem({
           onLeaveSearch(route.name);
           return;
         }
-        const event = navigation.emit({
+        const event = emitter.emit({
           type: "tabPress",
           target: route.key,
           canPreventDefault: true,
         });
         if (!focused && !event.defaultPrevented) {
-          navigation.navigate(route.name, route.params);
+          navigateToTab(route.key);
         }
       }}
       style={[

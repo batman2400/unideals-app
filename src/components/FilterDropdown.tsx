@@ -1,3 +1,4 @@
+import type { ViewInstance } from "react-native";
 import { Check, ChevronDown } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -44,7 +45,7 @@ export function FilterDropdown<T extends string>({
   accessibilityLabel,
   active = false,
 }: FilterDropdownProps<T>) {
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<ViewInstance>(null);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const [anchor, setAnchor] = useState<Anchor | null>(null);

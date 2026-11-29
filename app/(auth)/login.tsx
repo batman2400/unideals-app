@@ -1,3 +1,4 @@
+import type { TextInputInstance } from "react-native";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -51,10 +52,10 @@ export default function LoginScreen() {
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const nameRef = useRef<TextInput>(null);
-  const usernameRef = useRef<TextInput>(null);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const usernameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const isSignUp = tab === "signup";
   const isBusy = isSubmitting || isGoogleSubmitting || isAppleSubmitting;
@@ -397,7 +398,7 @@ export default function LoginScreen() {
 }
 
 interface FieldProps {
-  inputRef?: React.Ref<TextInput>;
+  inputRef?: React.Ref<TextInputInstance>;
   icon: React.ReactNode;
   placeholder: string;
   value: string;
