@@ -1,6 +1,7 @@
 import { Search } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { GlassSurface } from "@/components/GlassSurface";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 
 type SearchEntryRowProps = {
@@ -22,6 +23,12 @@ export function SearchEntryRow({ placeholder, onPress }: SearchEntryRowProps) {
       style={({ pressed }) => [pressed && styles.pressed]}
     >
       <View style={styles.row}>
+        <GlassSurface
+          variant="light"
+          radius={radius.pill}
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
         <Search color={colors.onSurfaceVariant} size={18} />
         <Text style={styles.placeholder}>{placeholder}</Text>
       </View>
@@ -39,9 +46,6 @@ const styles = StyleSheet.create({
     height: 42,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLowest,
   },
   placeholder: {
     flex: 1,

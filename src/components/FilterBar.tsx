@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { GlassSurface } from "@/components/GlassSurface";
 import { colors, radius, spacing } from "@/theme";
 
 export interface FilterBarOption<T extends string> {
@@ -22,6 +23,12 @@ export function FilterBar<T extends string>({
 }: FilterBarProps<T>) {
   return (
     <View style={styles.track}>
+      <GlassSurface
+        variant="light"
+        radius={radius.pill}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      />
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -108,7 +115,6 @@ const styles = StyleSheet.create({
     minHeight: 36,
     padding: 3,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
   },
   segment: {
     flex: 1,
@@ -156,12 +162,17 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
+    // Frosted look without one native glass view per chip: a translucent
+    // white fill and a light edge over the mint backdrop.
+    backgroundColor: "rgba(255, 255, 255, 0.6)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(178, 178, 177, 0.55)",
     alignItems: "center",
     justifyContent: "center",
   },
   chipOn: {
     backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipLabel: {
     fontSize: 13,

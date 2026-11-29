@@ -158,7 +158,8 @@ export function GlassSurface({
     layer = (
       <GlassView
         pointerEvents="none"
-        style={StyleSheet.absoluteFill}
+        // The glass draws its own rounded shape; do not rely on the parent clip.
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
         glassEffectStyle="regular"
         colorScheme={preset.glassScheme}
         tintColor={preset.glassTint}
@@ -170,7 +171,7 @@ export function GlassSurface({
         pointerEvents="none"
         intensity={preset.blurIntensity}
         tint={preset.blurTint}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />
     );
   }

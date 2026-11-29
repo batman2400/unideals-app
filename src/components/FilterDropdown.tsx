@@ -165,10 +165,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
+    backgroundColor: "rgba(255, 255, 255, 0.6)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(178, 178, 177, 0.55)",
   },
   triggerActive: {
     backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   pressed: {
     opacity: 0.85,

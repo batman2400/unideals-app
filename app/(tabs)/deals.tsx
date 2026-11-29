@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Bookmark, Sparkles, Tag } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -17,6 +16,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { PerkCard } from "@/components/PerkCard";
 import { FilterBar, FilterChipRow } from "@/components/FilterBar";
 import { FilterDropdown } from "@/components/FilterDropdown";
+import { GlassBackdrop } from "@/components/GlassBackdrop";
+import { GlassIconButton } from "@/components/GlassIconButton";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { SearchEntryRow } from "@/components/SearchEntryRow";
 import {
@@ -33,7 +34,7 @@ import { useDeals } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { PERK_CATEGORIES } from "@/lib/studentPerks";
 import { useStudentPerks } from "@/lib/useStudentPerks";
-import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { colors, spacing } from "@/theme";
 import { OFFICIAL_DEAL_CATEGORIES } from "@/types/database";
 
 const CATEGORIES = [
@@ -123,20 +124,16 @@ export default function DealsScreen() {
         tabInset,
       ]}
     >
+      <GlassBackdrop />
       <View style={styles.stickyHeader}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>Deals</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Saved deals"
+          <GlassIconButton
+            label="Saved deals"
             onPress={() => router.push("/saved" as Href)}
-            style={({ pressed }) => [
-              styles.savedBtn,
-              pressed && styles.pressed,
-            ]}
           >
             <Bookmark color={colors.primary} size={20} />
-          </Pressable>
+          </GlassIconButton>
         </View>
         <SearchEntryRow
           placeholder={
@@ -342,7 +339,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs + 2,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs + 2,
-    backgroundColor: colors.background,
   },
   titleRow: {
     marginHorizontal: spacing.lg,
@@ -357,19 +353,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.8,
     color: colors.onBackground,
-  },
-  savedBtn: {
-    width: MIN_TAP_TARGET,
-    height: MIN_TAP_TARGET,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  pressed: {
-    opacity: 0.85,
   },
   catalogueWrap: {
     paddingHorizontal: spacing.lg,

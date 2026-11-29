@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { EventCard } from "@/components/EventCard";
 import { FilterChipRow } from "@/components/FilterBar";
 import { FilterDropdown } from "@/components/FilterDropdown";
+import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { SearchEntryRow } from "@/components/SearchEntryRow";
 import {
@@ -93,6 +94,7 @@ export default function EventsScreen() {
         tabInset,
       ]}
     >
+      <GlassBackdrop />
       <View style={styles.stickyHeader}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>Events</Text>
@@ -246,7 +248,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
-    backgroundColor: colors.background,
   },
   titleRow: {
     marginHorizontal: spacing.lg,

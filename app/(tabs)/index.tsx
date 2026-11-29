@@ -17,7 +17,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { DealStatusChip, SaveDealButton } from "@/components/DealCard";
 import { CoverImage } from "@/components/CoverImage";
+import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
 import { GlassChip } from "@/components/GlassChip";
+import { GlassIconButton } from "@/components/GlassIconButton";
 import { PERK_CARD_WIDTH, PerkCard } from "@/components/PerkCard";
 import { useKeyboardScroll } from "@/components/KeyboardForm";
 import { ListSkeleton } from "@/components/ListSkeleton";
@@ -40,7 +42,7 @@ import { useSavedDeals } from "@/lib/useSavedDeals";
 import { dealPath, eventPath, perkPath } from "@/lib/routeParams";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
 import { dealTagline, formatDiscountLabel } from "@/lib/dealForm";
-import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { colors, spacing } from "@/theme";
 import type { CampusEvent, Deal } from "@/types/database";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -105,6 +107,7 @@ export default function HomeScreen() {
 
   return (
     <Animated.View style={[styles.screen, { overflow: "hidden" }, tabInset]}>
+    <GlassBackdrop topOffset={insets.top} />
     {/* Solid cover outside the scroll view: content never passes behind the clock / notch. */}
     <View style={[styles.statusCover, { height: insets.top }]} />
     <Animated.ScrollView
@@ -137,17 +140,12 @@ export default function HomeScreen() {
           <Text style={styles.brand}>
             Uni<Text style={styles.brandAccent}>Deals</Text>
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Saved deals"
+          <GlassIconButton
+            label="Saved deals"
             onPress={() => router.push("/saved" as Href)}
-            style={({ pressed }) => [
-              styles.savedBtn,
-              pressed && styles.pressed,
-            ]}
           >
             <Bookmark color={colors.primary} size={20} />
-          </Pressable>
+          </GlassIconButton>
         </View>
         <Text style={styles.subtitle}>
           Student perks and campus events, in one place.
@@ -447,12 +445,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   statusCover: {
-    backgroundColor: colors.background,
+    // Same colour as the top of the glow, so the cover has no visible edge.
+    backgroundColor: GLOW_TOP_SOLID,
     zIndex: 1,
   },
   root: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: spacing.lg,
@@ -464,16 +462,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.md,
-  },
-  savedBtn: {
-    width: MIN_TAP_TARGET,
-    height: MIN_TAP_TARGET,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
   },
   brand: {
     fontSize: 28,
