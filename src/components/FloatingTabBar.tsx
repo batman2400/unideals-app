@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   Keyboard,
   Platform,
@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import Animated, {
   interpolate,
+  runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -16,10 +18,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { FloatingTabBarBackground } from "@/components/FloatingTabBarBackground";
 import { SearchChip } from "@/components/SearchChip";
 import { useTabBarMotion } from "@/context/TabBarMotionContext";
 import {
-  TAB_BAR_HEIGHT,
+  TAB_BAR_OUTER_HEIGHT,
+  TAB_BAR_PILL_PADDING,
+  TAB_BAR_RADIUS,
   TAB_ICON_SIZE,
   floatingTabBarBottomOffset,
   resolveFloatingTabBarLayout,
@@ -47,10 +52,19 @@ export function FloatingTabBar({
     insets.left,
     insets.right,
   );
-  const { lastTabRef, leaveSearch, closeSearchMorph } = useTabBarMotion();
+  const {
+    lastTabRef,
+    leaveSearch,
+    closeSearchMorph,
+    collapsed,
+    collapseTarget,
+    lastScrollY,
+  } = useTabBarMotion();
   const focusedName = state.routes[state.index]?.name ?? "index";
   const onSearch = focusedName === "search";
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [barHidden, setBarHidden] = useState(false);
+  const keyboardWasOpen = useRef(false);
   const keyboardVisible = useSharedValue(0);
 
   const baseTabs = useMemo(() => {
@@ -85,21 +99,50 @@ export function FloatingTabBar({
   }, []);
 
   useEffect(() => {
-    const hideBar = onSearch && keyboardOpen;
-    keyboardVisible.value = withTiming(hideBar ? 1 : 0, { duration: 280 });
-    if (!onSearch && keyboardOpen) {
-      setKeyboardOpen(false);
+    const hideForKeyboard = onSearch && keyboardOpen;
+    keyboardVisible.value = withTiming(hideForKeyboard ? 1 : 0, {
+      duration: 180,
+    });
+    // Closing the keyboard returns the pill. A list the user had scrolled
+    // must not keep it hidden after the keyboard is gone. This must not take
+    // the layout lock: a cancelled timer used to leave the lock on, and then
+    // a pull-down could only refresh.
+    if (keyboardWasOpen.current && !keyboardOpen) {
+      collapseTarget.value = 0;
+      collapsed.value = withTiming(0, { duration: 180 });
+      lastScrollY.value = -1;
     }
-  }, [keyboardOpen, keyboardVisible, onSearch]);
+    keyboardWasOpen.current = keyboardOpen;
+  }, [
+    collapsed,
+    collapseTarget,
+    keyboardOpen,
+    keyboardVisible,
+    lastScrollY,
+    onSearch,
+  ]);
 
-  const wrapStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(keyboardVisible.value, [0, 1], [1, 0]),
-    transform: [
-      {
-        translateY: interpolate(keyboardVisible.value, [0, 1], [0, 88]),
-      },
-    ],
-  }));
+  const hideDistance =
+    TAB_BAR_OUTER_HEIGHT + floatingTabBarBottomOffset(insets.bottom) + 16;
+
+  useAnimatedReaction(
+    () => collapsed.value > 0.6 || keyboardVisible.value > 0.6,
+    (hidden, previous) => {
+      if (hidden !== previous) {
+        runOnJS(setBarHidden)(hidden);
+      }
+    },
+  );
+
+  const wrapStyle = useAnimatedStyle(() => {
+    const hidden = Math.max(keyboardVisible.value, collapsed.value);
+    return {
+      opacity: interpolate(hidden, [0, 1], [1, 0]),
+      transform: [
+        { translateY: interpolate(hidden, [0, 1], [0, hideDistance]) },
+      ],
+    };
+  });
 
   const renderTab = (item: { route: TabRoute; index: number }) => (
     <TabItem
@@ -117,7 +160,7 @@ export function FloatingTabBar({
 
   return (
     <Animated.View
-      pointerEvents={onSearch && keyboardOpen ? "none" : "box-none"}
+      pointerEvents={barHidden || (onSearch && keyboardOpen) ? "none" : "box-none"}
       style={[
         styles.wrap,
         {
@@ -129,6 +172,7 @@ export function FloatingTabBar({
         wrapStyle,
       ]}
     >
+      <FloatingTabBarBackground />
       {baseTabs[0] ? renderTab(baseTabs[0]) : null}
       {baseTabs[1] ? renderTab(baseTabs[1]) : null}
       <SearchChip onSearch={onSearch} width={barLayout.searchWidth} />
@@ -159,7 +203,7 @@ function TabItem({
 }) {
   const scale = useSharedValue(1);
   const options = descriptor?.options;
-  const color = focused ? colors.primary : "#6B7280";
+  const color = focused ? colors.primary : colors.onSurfaceVariant;
   const label = options?.title ?? route.name;
   const icon = options?.tabBarIcon?.({
     focused,
@@ -208,6 +252,7 @@ function TabItem({
       }}
       style={[
         styles.pill,
+        focused && styles.pillFocused,
         {
           width: pillWidth,
           height: pillHeight,
@@ -224,26 +269,32 @@ function TabItem({
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
-    height: TAB_BAR_HEIGHT,
+    height: TAB_BAR_OUTER_HEIGHT,
+    paddingHorizontal: TAB_BAR_PILL_PADDING,
     flexDirection: "row",
     alignItems: "center",
     zIndex: 50,
     overflow: "visible",
+    borderRadius: TAB_BAR_RADIUS,
+    // Gives the pill a shadow shape; the blur / glass fill sits on top.
+    backgroundColor: "rgba(252, 249, 248, 0.4)",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    ...Platform.select({
+      android: { elevation: 10, backgroundColor: "rgba(255, 255, 255, 0.94)" },
+      default: {},
+    }),
   },
   pill: {
     flexShrink: 1,
     minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: TAB_BAR_HEIGHT / 2,
-    backgroundColor: colors.surfaceContainerLowest,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    ...Platform.select({
-      android: { elevation: 8 },
-      default: {},
-    }),
+    backgroundColor: "transparent",
+  },
+  pillFocused: {
+    backgroundColor: "rgba(175, 239, 221, 0.75)",
   },
 });

@@ -3,7 +3,6 @@ import { FileText, Plus, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -13,6 +12,8 @@ import {
   Text,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -165,7 +166,7 @@ export default function AdminBlogScreen() {
 
   const onSave = () => {
     if (!canSave) {
-      Alert.alert("Missing fields", "Title, slug, and content are required.");
+      showDialog("Missing fields", "Title, slug, and content are required.");
       return;
     }
     void (async () => {
@@ -241,7 +242,7 @@ export default function AdminBlogScreen() {
             acting={actingId === item.id}
             onToggle={() => {
               if (!item.isPublished) {
-                Alert.alert(
+                showDialog(
                   "Publish article?",
                   `"${item.title}" will be visible to everyone.`,
                   [
@@ -259,7 +260,7 @@ export default function AdminBlogScreen() {
               void togglePublish(item);
             }}
             onDelete={() => {
-              Alert.alert(
+              showDialog(
                 "Delete article?",
                 "This action cannot be undone.",
                 [

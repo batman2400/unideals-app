@@ -1,10 +1,8 @@
-import { Image } from "expo-image";
 import { useRouter, type Href } from "expo-router";
 import { Package, Plus } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -13,7 +11,10 @@ import {
   View,
 } from "react-native";
 
+import { showDialog } from "@/lib/appDialog";
+
 import { Button } from "@/components/Button";
+import { CoverImage } from "@/components/CoverImage";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -77,11 +78,7 @@ function PartnerDealCard({
     <View style={styles.card}>
       <View style={styles.imageWrap}>
         {deal.imageUrl ? (
-          <Image
-            source={{ uri: deal.imageUrl }}
-            style={styles.image}
-            contentFit="cover"
-          />
+          <CoverImage uri={deal.imageUrl} />
         ) : (
           <View style={styles.imagePlaceholder}>
             <Package color={colors.onSurfaceVariant} size={28} />
@@ -201,7 +198,7 @@ export function PartnerDealsView({
 
   const confirmDelete = useCallback(
     (deal: PartnerDeal) => {
-      Alert.alert(
+      showDialog(
         "Delete deal?",
         `“${deal.title}” will be permanently removed.`,
         [
@@ -215,7 +212,7 @@ export function PartnerDealsView({
                 const deleteError = await deleteDeal(deal.id);
                 setDeletingId(null);
                 if (deleteError) {
-                  Alert.alert("Could not delete", deleteError);
+                  showDialog("Could not delete", deleteError);
                 }
               })();
             },

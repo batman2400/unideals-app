@@ -5,6 +5,7 @@ UPDATE public.student_perks SET category = 'Software'
 WHERE provider_name IN (
   'GitHub Student Developer Pack',
   'JetBrains educational licenses',
+  'Unity Student',
   'GitHub Pro',
   'GitHub Codespaces',
   'GitHub Pages',
@@ -50,7 +51,8 @@ WHERE provider_name IN (
   'Google Gemini for students',
   'GitHub Copilot',
   'Camber',
-  'Deepnote'
+  'Deepnote',
+  'Perplexity Education Pro'
 );
 
 UPDATE public.student_perks SET category = 'Learning'
@@ -65,13 +67,15 @@ WHERE provider_name IN (
   'AlgoExpert',
   'Interview Cake',
   'GoRails',
-  'SymfonyCasts'
+  'SymfonyCasts',
+  'SAP Learning Hub'
 );
 
 UPDATE public.student_perks SET category = 'Design'
 WHERE provider_name IN (
   'Autodesk Education',
   'Canva Education',
+  'Figma Education',
   'Bootstrap Studio',
   'Icons8',
   'Polypane',
@@ -108,7 +112,9 @@ WHERE provider_name IN (
   'Doppler',
   'Astra Security',
   'Honeybadger',
-  'Dashlane'
+  'Dashlane',
+  'TryHackMe',
+  'Hack The Box Academy'
 );
 
 UPDATE public.student_perks SET category = 'Productivity'
@@ -122,7 +128,10 @@ WHERE provider_name IN (
 );
 
 UPDATE public.student_perks SET category = 'Music'
-WHERE provider_name = 'Spotify Premium Student';
+WHERE provider_name IN (
+  'Spotify Premium Student',
+  'Apple Music Student'
+);
 
 UPDATE public.student_perks SET category = 'Video'
 WHERE provider_name = 'YouTube Premium Student';

@@ -1,5 +1,4 @@
 import * as Clipboard from "expo-clipboard";
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import {
   BadgeCheck,
@@ -22,8 +21,11 @@ import {
 import QRCode from "react-native-qrcode-svg";
 
 import { Button } from "@/components/Button";
-import { SaveDealButton } from "@/components/DealCard";
+import { CoverImage } from "@/components/CoverImage";
+import { DealStatusChip, SaveDealButton } from "@/components/DealCard";
 import { LocationRow } from "@/components/LocationRow";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { useAuth } from "@/context/AuthContext";
 import {
   formatDealVisibleSchedule,
@@ -34,7 +36,15 @@ import {
 import { asHttpUrl } from "@/lib/httpUrl";
 import { asRouteId } from "@/lib/routeParams";
 import { brandHubPath } from "@/lib/brandPath";
-import { isRedundantDealCopy } from "@/lib/dealForm";
+import {
+  defaultOfferNote,
+  formatDiscountLabel,
+  fullOfferTerms,
+  isOfferWindowOpen,
+  isRedundantDealCopy,
+  nextOfferWindowLabel,
+  titleIncludesDiscount,
+} from "@/lib/dealForm";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { useDeal } from "@/lib/useDeals";
 import { usePartnerBrand } from "@/lib/usePartnerBrand";
@@ -54,6 +64,7 @@ export default function DealDetailScreen() {
   const { id: rawId } = useLocalSearchParams<{ id?: string | string[] }>();
   const id = asRouteId(rawId);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { isAuthenticated, isVerified, role, user, isVerificationExpired } =
     useAuth();
 
@@ -119,26 +130,23 @@ export default function DealDetailScreen() {
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.heroWrap}>
         {deal.imageUrl ? (
-          <Image
-            source={{ uri: deal.imageUrl }}
-            style={styles.hero}
-            contentFit="cover"
-          />
+          <CoverImage uri={deal.imageUrl} />
         ) : (
           <View style={[styles.hero, styles.heroFallback]}>
             <Ticket color={colors.primary} size={40} />
           </View>
         )}
-        <View style={styles.heroSave}>
+        <View style={styles.heroOverlay} pointerEvents="box-none">
+          <DealStatusChip deal={deal} overlay />
           <SaveDealButton
+            variant="overlay"
             saved={isSaved}
             disabled={savedLoading}
-            variant="overlay"
             onPress={() => void toggleSave(deal.id)}
           />
         </View>
@@ -149,17 +157,27 @@ export default function DealDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel={`${deal.brand} brand page`}
           onPress={() => router.push(brandHubPath(deal.brand) as Href)}
+          style={styles.brandLink}
         >
           <Text style={styles.brand}>{deal.brand}</Text>
         </Pressable>
         <Text style={styles.title}>{deal.title}</Text>
-        <Text style={styles.discount}>{deal.discount}</Text>
-        <View style={styles.metaRow}>
-          <Text style={styles.chip}>{deal.type}</Text>
-          {deal.category ? (
+        {titleIncludesDiscount(deal.title, deal.discount) ? null : (
+          <Text style={styles.discount}>{formatDiscountLabel(deal.discount)}</Text>
+        )}
+        {deal.category ? (
+          <View style={styles.metaRow}>
             <Text style={styles.chipMuted}>{deal.category}</Text>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
+        {fullOfferTerms(deal).map((line) => (
+          <Text key={line} style={styles.termsLine}>
+            {line}
+          </Text>
+        ))}
+        {defaultOfferNote(deal) ? (
+          <Text style={styles.termsNote}>{defaultOfferNote(deal)}</Text>
+        ) : null}
         {!isRedundantDealCopy(deal.description, deal.title, deal.discount) ? (
           <Text style={styles.description}>{deal.description}</Text>
         ) : null}
@@ -185,6 +203,11 @@ export default function DealDetailScreen() {
             isPending={isInFlight}
             expired={isVerificationExpired}
             onVerify={() => router.push("/profile")}
+          />
+        ) : !isOfferWindowOpen(deal) ? (
+          <ClosedHoursWall
+            nextLabel={nextOfferWindowLabel(deal)}
+            hours={fullOfferTerms(deal).find((line) => line.includes("–")) ?? null}
           />
         ) : deal.type === "In-Store" ? (
           <InStoreRedemption dealId={deal.id} />
@@ -242,6 +265,29 @@ function ScheduleWall({
         {when
           ? `This offer launches ${when}. Redemption opens then.`
           : "This offer is not live yet. Redemption opens when it launches."}
+      </Text>
+    </View>
+  );
+}
+
+function ClosedHoursWall({
+  hours,
+  nextLabel,
+}: {
+  hours: string | null;
+  nextLabel: string | null;
+}) {
+  return (
+    <View style={styles.panel}>
+      <View style={styles.panelHeader}>
+        <Clock color={colors.primary} size={18} />
+        <Text style={styles.panelTitle}>Outside offer hours</Text>
+      </View>
+      <Text style={styles.panelBody}>
+        {hours
+          ? `This offer is available ${hours}.`
+          : "This offer is currently outside its valid hours."}
+        {nextLabel ? ` ${nextLabel}.` : ""}
       </Text>
     </View>
   );
@@ -644,9 +690,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  content: {
-    paddingBottom: spacing.xxl,
-  },
   centered: {
     flex: 1,
     alignItems: "center",
@@ -663,11 +706,17 @@ const styles = StyleSheet.create({
     aspectRatio: mediaAspectRatio,
     backgroundColor: colors.surfaceContainer,
   },
-  heroSave: {
+  heroOverlay: {
     position: "absolute",
     top: spacing.md,
+    left: spacing.md,
     right: spacing.md,
-    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  brandLink: {
+    alignSelf: "flex-start",
   },
   heroFallback: {
     alignItems: "center",
@@ -711,16 +760,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  chip: {
-    overflow: "hidden",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.onPrimary,
-    backgroundColor: colors.primary,
-  },
   chipMuted: {
     overflow: "hidden",
     paddingHorizontal: spacing.md,
@@ -730,6 +769,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.onSurfaceVariant,
     backgroundColor: colors.surfaceContainer,
+  },
+  termsLine: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  termsNote: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.onSurfaceVariant,
   },
   description: {
     fontSize: 14,

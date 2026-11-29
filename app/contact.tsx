@@ -143,6 +143,9 @@ export default function ContactScreen() {
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
+          importantForAutofill="yes"
           placeholder="Jane Doe"
         />
         <FormField
@@ -150,7 +153,10 @@ export default function ContactScreen() {
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
+          autoComplete="email"
           keyboardType="email-address"
+          textContentType="emailAddress"
+          importantForAutofill="yes"
           placeholder="jane@university.edu"
         />
         <Select

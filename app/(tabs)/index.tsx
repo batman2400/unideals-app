@@ -3,7 +3,6 @@ import { Bookmark } from "lucide-react-native";
 import { useMemo, useRef, type ReactNode } from "react";
 import {
   Dimensions,
-  ImageBackground,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,12 +14,17 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
-import { SaveDealButton } from "@/components/DealCard";
+import { DealStatusChip, SaveDealButton } from "@/components/DealCard";
+import { CoverImage } from "@/components/CoverImage";
+import { GlassChip } from "@/components/GlassChip";
 import { PERK_CARD_WIDTH, PerkCard } from "@/components/PerkCard";
-import { BrandExploreField } from "@/components/BrandExploreField";
 import { useKeyboardScroll } from "@/components/KeyboardForm";
 import { ListSkeleton } from "@/components/ListSkeleton";
-import { useTabBarCollapseScrollHandler } from "@/context/TabBarMotionContext";
+import {
+  useShowTabBar,
+  useTabBarCollapseScrollHandler,
+  useTabBarScreenInset,
+} from "@/context/TabBarMotionContext";
 import {
   formatEventWhen,
   formatLaunchRelative,
@@ -33,9 +37,9 @@ import { useEvents } from "@/lib/useEvents";
 import { useStudentPerks } from "@/lib/useStudentPerks";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { dealPath, eventPath, perkPath } from "@/lib/routeParams";
-import { isRedundantDealCopy } from "@/lib/dealForm";
-import { floatingTabBarScrollPadding } from "@/lib/tabBar";
-import { MIN_TAP_TARGET, colors, mediaAspectRatio, radius, spacing } from "@/theme";
+import { tabBarListBottomPadding } from "@/lib/tabBar";
+import { dealTagline, formatDiscountLabel } from "@/lib/dealForm";
+import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 import type { CampusEvent, Deal } from "@/types/database";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -49,7 +53,9 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   const keyboardInset = useKeyboardScroll(scrollRef);
+  const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0);
   const onScroll = useTabBarCollapseScrollHandler();
+  const showTabBar = useShowTabBar();
   const {
     deals,
     isLoading: dealsLoading,
@@ -97,23 +103,29 @@ export default function HomeScreen() {
   };
 
   return (
+    <Animated.View style={[styles.screen, { overflow: "hidden" }, tabInset]}>
+    {/* Solid cover outside the scroll view: content never passes behind the clock / notch. */}
+    <View style={[styles.statusCover, { height: insets.top }]} />
     <Animated.ScrollView
       ref={scrollRef}
       style={styles.root}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
-        paddingTop: insets.top + spacing.sm,
+        paddingTop: spacing.sm,
         paddingBottom:
           keyboardInset > 0
             ? keyboardInset + spacing.lg
-            : floatingTabBarScrollPadding(insets.bottom),
+            : tabBarListBottomPadding(insets.bottom),
       }}
       onScroll={onScroll}
       scrollEventThrottle={16}
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
-          onRefresh={() => void refresh()}
+          onRefresh={() => {
+            showTabBar();
+            void refresh();
+          }}
           tintColor={colors.primary}
         />
       }
@@ -140,10 +152,6 @@ export default function HomeScreen() {
           Student perks and campus events, in one place.
         </Text>
       </View>
-
-      <BrandExploreField
-        brandNames={deals.map((deal) => deal.brand).filter(Boolean)}
-      />
 
       {dealsError ? (
         <View style={styles.errorBlock}>
@@ -184,26 +192,27 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <SectionHeader
-        title="Trending Events"
-        actionLabel="View all"
-        onAction={() => router.push("/events" as Href)}
-      />
-
-      {eventsLoading ? (
-        <ListSkeleton variant="carousel" count={3} />
-      ) : trendingEvents.length > 0 ? (
-        <HeroCarousel>
-          {trendingEvents.map((event) => (
-            <HeroEventCard
-              key={`hero-event-${event.id}`}
-              event={event}
-              onPress={() => router.push(eventPath(event.id))}
-            />
-          ))}
-        </HeroCarousel>
-      ) : !eventsLoading ? (
-        <Text style={styles.emptyInline}>No upcoming events right now.</Text>
+      {eventsLoading || trendingEvents.length > 0 ? (
+        <>
+          <SectionHeader
+            title="Trending Events"
+            actionLabel="View all"
+            onAction={() => router.push("/events" as Href)}
+          />
+          {eventsLoading ? (
+            <ListSkeleton variant="carousel" count={3} />
+          ) : (
+            <HeroCarousel>
+              {trendingEvents.map((event) => (
+                <HeroEventCard
+                  key={`hero-event-${event.id}`}
+                  event={event}
+                  onPress={() => router.push(eventPath(event.id))}
+                />
+              ))}
+            </HeroCarousel>
+          )}
+        </>
       ) : null}
 
       {perksLoading || perks.length > 0 || perksError ? (
@@ -240,42 +249,39 @@ export default function HomeScreen() {
         </>
       ) : null}
 
-      <SectionHeader
-        title="Coming Soon Deals"
-        actionLabel={
-          !dealsLoading && comingSoonDealsPreview.length === 0
-            ? undefined
-            : "View all"
-        }
-        onAction={() =>
-          router.push({
-            pathname: "/deals",
-            params: { schedule: "coming_soon" },
-          } as Href)
-        }
-      />
-      {dealsLoading ? (
-        <ListSkeleton variant="carousel" count={3} />
-      ) : comingSoonDealsPreview.length > 0 ? (
-        <HeroCarousel>
-          {comingSoonDealsPreview.map((item) => (
-            <HeroDealCard
-              key={`soon-deal-${item.id}`}
-              deal={item}
-              comingSoon
-              saved={savedIds.has(item.id)}
-              saveDisabled={savedLoading}
-              onToggleSave={() => void toggleSave(item.id)}
-              onPress={() => router.push(dealPath(item.id))}
-            />
-          ))}
-        </HeroCarousel>
-      ) : (
-        <Text style={styles.emptyInline}>
-          No scheduled deals yet — they appear here until go-live.
-        </Text>
-      )}
+      {dealsLoading || comingSoonDealsPreview.length > 0 ? (
+        <>
+          <SectionHeader
+            title="Coming Soon Deals"
+            actionLabel="View all"
+            onAction={() =>
+              router.push({
+                pathname: "/deals",
+                params: { schedule: "coming_soon" },
+              } as Href)
+            }
+          />
+          {dealsLoading ? (
+            <ListSkeleton variant="carousel" count={3} />
+          ) : (
+            <HeroCarousel>
+              {comingSoonDealsPreview.map((item) => (
+                <HeroDealCard
+                  key={`soon-deal-${item.id}`}
+                  deal={item}
+                  comingSoon
+                  saved={savedIds.has(item.id)}
+                  saveDisabled={savedLoading}
+                  onToggleSave={() => void toggleSave(item.id)}
+                  onPress={() => router.push(dealPath(item.id))}
+                />
+              ))}
+            </HeroCarousel>
+          )}
+        </>
+      ) : null}
     </Animated.ScrollView>
+    </Animated.View>
   );
 }
 
@@ -350,65 +356,42 @@ function HeroDealCard({
   const launchLabel = deal.startTime
     ? formatLaunchRelative(deal.startTime)
     : "Coming soon";
+  const offer = formatDiscountLabel(deal.discount);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${deal.discount} at ${deal.brand}`}
+      accessibilityLabel={`${offer} at ${deal.brand}`}
       onPress={onPress}
       style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}
     >
-      <ImageBackground
-        source={deal.imageUrl ? { uri: deal.imageUrl } : undefined}
-        style={styles.heroImage}
-      >
+      <CoverImage uri={deal.imageUrl}>
         {!deal.imageUrl ? (
           <View style={styles.heroFallback}>
             <Text style={styles.heroFallbackText}>{deal.brand}</Text>
           </View>
         ) : null}
-        <View style={styles.heroTopLeft}>
-          <View
-            style={[
-              styles.floatingBadge,
-              comingSoon && styles.comingSoonBadge,
-            ]}
-          >
-            <Text style={styles.floatingBadgeText}>
-              {comingSoon
-                ? launchLabel.toUpperCase()
-                : deal.type === "Online"
-                  ? "ONLINE"
-                  : "IN-STORE"}
-            </Text>
-          </View>
-        </View>
-        {onToggleSave ? (
-          <View style={styles.heroTopRight}>
+      </CoverImage>
+      <View style={styles.heroFooter}>
+        <View style={styles.heroFooterTop}>
+          <DealStatusChip deal={deal} comingSoon={comingSoon} />
+          {onToggleSave ? (
             <SaveDealButton
               saved={saved}
               disabled={saveDisabled}
-              variant="overlay"
               onPress={onToggleSave}
             />
-          </View>
-        ) : null}
-      </ImageBackground>
-      <View style={styles.heroFooter}>
+          ) : null}
+        </View>
         <Text style={styles.heroBrand} numberOfLines={1}>
           {deal.brand}
         </Text>
         <Text style={styles.heroTitle} numberOfLines={1}>
-          {deal.discount}
+          {offer}
         </Text>
-        {isRedundantDealCopy(
-          comingSoon ? launchLabel : deal.title,
-          deal.discount,
-        ) ? null : (
-          <Text style={styles.heroSubtitle} numberOfLines={1}>
-            {comingSoon ? launchLabel : deal.title}
-          </Text>
-        )}
+        <Text style={styles.heroSubtitle} numberOfLines={1}>
+          {comingSoon ? launchLabel : dealTagline(deal)}
+        </Text>
       </View>
     </Pressable>
   );
@@ -430,12 +413,7 @@ function HeroEventCard({
       onPress={onPress}
       style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}
     >
-      <ImageBackground
-        source={
-          event.coverImageUrl ? { uri: event.coverImageUrl } : undefined
-        }
-        style={styles.heroImage}
-      >
+      <CoverImage uri={event.coverImageUrl}>
         {!event.coverImageUrl ? (
           <View style={styles.heroFallback}>
             <Text style={styles.heroFallbackText} numberOfLines={2}>
@@ -444,11 +422,9 @@ function HeroEventCard({
           </View>
         ) : null}
         <View style={styles.heroTopLeft}>
-          <View style={styles.floatingBadge}>
-            <Text style={styles.floatingBadgeText}>EVENT</Text>
-          </View>
+          <GlassChip uppercase label="Event" />
         </View>
-      </ImageBackground>
+      </CoverImage>
       <View style={styles.heroFooter}>
         <Text style={styles.heroBrand} numberOfLines={1}>
           {eyebrow}
@@ -465,6 +441,14 @@ function HeroEventCard({
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  statusCover: {
+    backgroundColor: colors.background,
+    zIndex: 1,
+  },
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -553,12 +537,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.9,
   },
-  heroImage: {
-    width: "100%",
-    aspectRatio: mediaAspectRatio,
-    overflow: "hidden",
-    backgroundColor: colors.surfaceContainer,
-  },
   heroFallback: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
@@ -578,34 +556,22 @@ const styles = StyleSheet.create({
     left: spacing.sm,
     zIndex: 2,
   },
-  heroTopRight: {
-    position: "absolute",
-    top: spacing.sm,
-    right: spacing.sm,
-    zIndex: 2,
-  },
-  floatingBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: "rgba(0,0,0,0.55)",
-  },
-  comingSoonBadge: {
-    backgroundColor: colors.info,
-  },
-  floatingBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: colors.white,
+  heroFooterTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
   },
   heroFooter: {
+    // Three single-line slots: 14 + 20 + 18 + gaps + padding.
+    minHeight: 14 + 20 + 18 + 4 + spacing.md * 2,
     padding: spacing.md,
     gap: 2,
     backgroundColor: colors.surfaceContainerLowest,
   },
   heroBrand: {
     fontSize: 11,
+    lineHeight: 14,
     fontWeight: "700",
     letterSpacing: 0.6,
     textTransform: "uppercase",
@@ -613,12 +579,14 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontSize: 16,
+    lineHeight: 20,
     fontWeight: "800",
     letterSpacing: -0.3,
     color: colors.onBackground,
   },
   heroSubtitle: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "600",
     color: colors.onSurfaceVariant,
   },

@@ -1,0 +1,56 @@
+-- Logos for perks the installed app cannot draw itself.
+-- The phone build only shows a picture when logo_url is an https image.
+-- Run once in the Supabase SQL editor, then pull to refresh in the app.
+
+UPDATE public.student_perks AS perk
+SET logo_url = logo.logo_url
+FROM (VALUES
+  ('Name.com', 'https://www.google.com/s2/favicons?domain=name.com&sz=128'),
+  ('.TECH', 'https://www.google.com/s2/favicons?domain=get.tech&sz=128'),
+  ('Boot.dev', 'https://www.google.com/s2/favicons?domain=boot.dev&sz=128'),
+  ('Codedex', 'https://www.google.com/s2/favicons?domain=codedex.io&sz=128'),
+  ('Testmail', 'https://www.google.com/s2/favicons?domain=testmail.app&sz=128'),
+  ('Camber', 'https://www.google.com/s2/favicons?domain=cambercloud.com&sz=128'),
+  ('Frontend Masters', 'https://www.google.com/s2/favicons?domain=frontendmasters.com&sz=128'),
+  ('PomoDone', 'https://www.google.com/s2/favicons?domain=pomodoneapp.com&sz=128'),
+  ('LocalStack', 'https://www.google.com/s2/favicons?domain=localstack.cloud&sz=128'),
+  ('Polypane', 'https://www.google.com/s2/favicons?domain=polypane.app&sz=128'),
+  ('LambdaTest', 'https://www.google.com/s2/favicons?domain=lambdatest.com&sz=128'),
+  ('IconScout', 'https://www.google.com/s2/favicons?domain=iconscout.com&sz=128'),
+  ('Visme', 'https://www.google.com/s2/favicons?domain=visme.co&sz=128'),
+  ('CodeScene', 'https://www.google.com/s2/favicons?domain=codescene.com&sz=128'),
+  ('BrowserStack', 'https://www.google.com/s2/favicons?domain=browserstack.com&sz=128'),
+  ('Doppler', 'https://www.google.com/s2/favicons?domain=doppler.com&sz=128'),
+  ('HazeOver', 'https://www.google.com/s2/favicons?domain=hazeover.com&sz=128'),
+  ('AlgoExpert', 'https://www.google.com/s2/favicons?domain=algoexpert.io&sz=128'),
+  ('Pageclip', 'https://www.google.com/s2/favicons?domain=pageclip.co&sz=128'),
+  ('Xojo', 'https://www.google.com/s2/favicons?domain=xojo.com&sz=128'),
+  ('ToDiagram', 'https://www.google.com/s2/favicons?domain=todiagram.com&sz=128'),
+  ('Interview Cake', 'https://www.google.com/s2/favicons?domain=interviewcake.com&sz=128'),
+  ('Working Copy', 'https://www.google.com/s2/favicons?domain=workingcopy.app&sz=128'),
+  ('Imgbot', 'https://www.google.com/s2/favicons?domain=imgbot.net&sz=128'),
+  ('GoRails', 'https://www.google.com/s2/favicons?domain=gorails.com&sz=128'),
+  ('SQLGate', 'https://www.google.com/s2/favicons?domain=sqlgate.com&sz=128'),
+  ('PopSQL', 'https://www.google.com/s2/favicons?domain=popsql.com&sz=128'),
+  ('DeepScan', 'https://deepscan.io/apple-touch-icon.png'),
+  ('POEditor', 'https://www.google.com/s2/favicons?domain=poeditor.com&sz=128'),
+  ('ConfigCat', 'https://www.google.com/s2/favicons?domain=configcat.com&sz=128'),
+  ('Blockchair', 'https://www.google.com/s2/favicons?domain=blockchair.com&sz=128'),
+  ('DevCycle', 'https://www.google.com/s2/favicons?domain=devcycle.com&sz=128'),
+  ('Appfigures', 'https://www.google.com/s2/favicons?domain=appfigures.com&sz=128'),
+  ('GitLens', 'https://raw.githubusercontent.com/gitkraken/vscode-gitlens/main/images/gitlens-icon.png'),
+  ('Blackfire', 'https://www.blackfire.io/icons/icon-192x192.png'),
+  ('Astra Security', 'https://cdn.prod.website-files.com/5f80230f2eb0ba0ee5a95589/5f80230f2eb0ba1a99a958be_webcip.png'),
+  ('Requestly', 'https://www.google.com/s2/favicons?domain=requestly.com&sz=128'),
+  ('Zyte', 'https://www.google.com/s2/favicons?domain=zyte.com&sz=128'),
+  ('Deepnote', 'https://www.google.com/s2/favicons?domain=deepnote.com&sz=128'),
+  ('Tower', 'https://www.google.com/s2/favicons?domain=git-tower.com&sz=128'),
+  ('Apple Music Student', 'https://www.google.com/s2/favicons?domain=music.apple.com&sz=128'),
+  ('Perplexity Education Pro', 'https://www.google.com/s2/favicons?domain=perplexity.ai&sz=128'),
+  ('Figma Education', 'https://www.google.com/s2/favicons?domain=figma.com&sz=128'),
+  ('Unity Student', 'https://www.google.com/s2/favicons?domain=unity.com&sz=128'),
+  ('TryHackMe', 'https://www.google.com/s2/favicons?domain=tryhackme.com&sz=128'),
+  ('Hack The Box Academy', 'https://www.google.com/s2/favicons?domain=hackthebox.com&sz=128'),
+  ('SAP Learning Hub', 'https://www.google.com/s2/favicons?domain=sap.com&sz=128')
+) AS logo(provider_name, logo_url)
+WHERE perk.provider_name = logo.provider_name;

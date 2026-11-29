@@ -10,6 +10,9 @@ export interface SettingsRowItem {
   subtitle?: string;
   icon: ReactNode;
   onPress: () => void;
+  destructive?: boolean;
+  chevron?: boolean;
+  disabled?: boolean;
 }
 
 interface SettingsGroupProps {
@@ -27,23 +30,31 @@ export function SettingsGroup({ title, rows }: SettingsGroupProps) {
             key={row.key}
             accessibilityRole="button"
             accessibilityLabel={row.label}
+            disabled={row.disabled}
             onPress={row.onPress}
             style={({ pressed }) => [
               styles.row,
               index < rows.length - 1 && styles.rowDivider,
-              pressed && styles.pressed,
+              pressed && !row.disabled && styles.pressed,
+              row.disabled && styles.disabled,
             ]}
           >
             <View style={styles.leading}>{row.icon}</View>
             <View style={styles.labelBlock}>
-              <Text style={styles.label}>{row.label}</Text>
+              <Text
+                style={[styles.label, row.destructive && styles.labelDestructive]}
+              >
+                {row.label}
+              </Text>
               {row.subtitle ? (
                 <Text style={styles.subtitle} numberOfLines={1}>
                   {row.subtitle}
                 </Text>
               ) : null}
             </View>
-            <ChevronRight color={colors.outlineVariant} size={18} />
+            {row.chevron === false ? null : (
+              <ChevronRight color={colors.outlineVariant} size={18} />
+            )}
           </Pressable>
         ))}
       </View>
@@ -71,7 +82,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   row: {
-    minHeight: MIN_TAP_TARGET + 8,
+    minHeight: MIN_TAP_TARGET,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     flexDirection: "row",
@@ -84,6 +95,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.surfaceContainerLow,
+  },
+  disabled: {
+    opacity: 0.6,
   },
   leading: {
     width: 28,
@@ -98,6 +112,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     color: colors.onBackground,
+  },
+  labelDestructive: {
+    color: colors.error,
   },
   subtitle: {
     fontSize: 12,

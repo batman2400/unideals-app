@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
 import { Calendar, Globe, Users } from "lucide-react-native";
@@ -13,6 +12,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { CoverImage } from "@/components/CoverImage";
+import { GlassChip } from "@/components/GlassChip";
+import { GlassSurface } from "@/components/GlassSurface";
 import { LocationRow } from "@/components/LocationRow";
 import {
   formatEventWhen,
@@ -23,6 +25,9 @@ import { asHttpUrl } from "@/lib/httpUrl";
 import { asRouteId } from "@/lib/routeParams";
 import { useEvent } from "@/lib/useEvents";
 import { colors, mediaAspectRatio, radius, spacing } from "@/theme";
+
+/** Button height plus the glass bar's inner padding. */
+const REGISTER_BAR_HEIGHT = 52 + spacing.sm * 2;
 
 function audienceLabel(value: string | null): string {
   switch (value) {
@@ -65,43 +70,42 @@ export default function EventDetailScreen() {
 
   const comingSoon = isComingSoonEvent(event);
   const registrationUrl = asHttpUrl(event.externalRegistrationUrl);
+  const showRegisterBar = !comingSoon && registrationUrl !== null;
+  const barBottom = Math.max(insets.bottom, spacing.md);
 
   return (
-    <ScrollView
-        style={styles.root}
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.scroll}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + spacing.xxl,
+          paddingBottom: showRegisterBar
+            ? barBottom + REGISTER_BAR_HEIGHT + spacing.xl
+            : insets.bottom + spacing.xxl,
           gap: spacing.lg,
         }}
       >
-        {event.coverImageUrl ? (
-          <Image
-            source={{ uri: event.coverImageUrl }}
-            style={styles.cover}
-            contentFit="cover"
-          />
-        ) : (
-          <View style={[styles.cover, styles.coverFallback]}>
-            <Calendar color={colors.primary} size={36} />
-          </View>
-        )}
+        <View>
+          {event.coverImageUrl ? (
+            <CoverImage uri={event.coverImageUrl} />
+          ) : (
+            <View style={[styles.cover, styles.coverFallback]}>
+              <Calendar color={colors.primary} size={36} />
+            </View>
+          )}
+          {event.category || comingSoon ? (
+            <View style={styles.heroOverlay} pointerEvents="none">
+              {event.category ? (
+                <GlassChip
+                  uppercase
+                  label={event.category.replace(/_/g, " ")}
+                />
+              ) : null}
+              {comingSoon ? <GlassChip uppercase label="Coming soon" /> : null}
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.content}>
-          <View style={styles.badgeRow}>
-            {event.category ? (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>
-                  {event.category.replace(/_/g, " ")}
-                </Text>
-              </View>
-            ) : null}
-            {comingSoon ? (
-              <View style={[styles.badge, styles.comingSoonBadge]}>
-                <Text style={styles.comingSoonText}>Coming Soon</Text>
-              </View>
-            ) : null}
-          </View>
-
           <Text style={styles.title}>{event.title}</Text>
 
           {(event.universityName || event.clubName) && (
@@ -148,12 +152,7 @@ export default function EventDetailScreen() {
                 This listing opens {formatLaunchDate(event.publishAt)}.
               </Text>
             </View>
-          ) : registrationUrl ? (
-            <Button
-              label="Register Now"
-              onPress={() => void Linking.openURL(registrationUrl)}
-            />
-          ) : (
+          ) : registrationUrl ? null : (
             <View style={styles.lockedCard}>
               <Text style={styles.lockedTitle}>No registration link</Text>
               <Text style={styles.lockedBody}>
@@ -162,7 +161,21 @@ export default function EventDetailScreen() {
             </View>
           )}
         </View>
-    </ScrollView>
+      </ScrollView>
+
+      {showRegisterBar && registrationUrl ? (
+        <GlassSurface
+          variant="bar"
+          radius={radius.xl}
+          style={[styles.registerBar, { bottom: barBottom }]}
+        >
+          <Button
+            label="Register Now"
+            onPress={() => void Linking.openURL(registrationUrl)}
+          />
+        </GlassSurface>
+      ) : null}
+    </View>
   );
 }
 
@@ -191,6 +204,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  scroll: {
+    flex: 1,
+  },
+  heroOverlay: {
+    position: "absolute",
+    top: spacing.md,
+    left: spacing.md,
+    right: spacing.md,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  registerBar: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    padding: spacing.sm,
+  },
   centered: {
     flex: 1,
     alignItems: "center",
@@ -211,31 +242,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  badge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    color: colors.onSurfaceVariant,
-  },
-  comingSoonBadge: {
-    backgroundColor: colors.info,
-  },
-  comingSoonText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.white,
   },
   title: {
     fontSize: 26,

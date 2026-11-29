@@ -2,13 +2,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Switch,
   Text,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -20,21 +21,21 @@ import {
   type PickedImage,
 } from "@/components/ImagePickerField";
 import { LocationField } from "@/components/LocationField";
+import { OfferStructureFields, offerTypeChange } from "@/components/OfferStructureFields";
 import { Select } from "@/components/Select";
 import { useAuth } from "@/context/AuthContext";
 import {
-  buildOfferLabel,
   DEAL_CATEGORY_OPTIONS,
   DEAL_TYPE_OPTIONS,
-  getOfferValueLabel,
-  getOfferValuePlaceholder,
-  isOfferValueRequired,
+  emptyOfferDraft,
   OFFER_TYPE_OPTIONS,
   isoToDate,
-  parseOfferLabel,
-  validateOfferValue,
+  offerColumnPayload,
+  offerDraftFromRow,
+  validateOfferDraft,
   validateSchedule,
   type DealCategory,
+  type OfferDraft,
 } from "@/lib/dealForm";
 import { uploadDealImage } from "@/lib/dealImageUpload";
 import { asHttpUrl } from "@/lib/httpUrl";
@@ -90,8 +91,7 @@ export default function EditDealScreen() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<DealCategory>("Fashion");
   const [dealType, setDealType] = useState<DealType>("Online");
-  const [offerType, setOfferType] = useState<DealOfferType>("percentage_off");
-  const [offerValue, setOfferValue] = useState("");
+  const [offer, setOffer] = useState<OfferDraft>(emptyOfferDraft);
   const [redemptionCode, setRedemptionCode] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [image, setImage] = useState<PickedImage | null>(null);
@@ -108,10 +108,8 @@ export default function EditDealScreen() {
   const [success, setSuccess] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  const offerPreview = useMemo(
-    () => buildOfferLabel(offerType, offerValue),
-    [offerType, offerValue],
-  );
+  const offerPayload = useMemo(() => offerColumnPayload(offer), [offer]);
+  const offerPreview = offerPayload.discount;
 
   const formKey = useMemo(
     () =>
@@ -120,8 +118,7 @@ export default function EditDealScreen() {
         description,
         category,
         dealType,
-        offerType,
-        offerValue,
+        offer,
         redemptionCode,
         storeUrl,
         locationName,
@@ -137,8 +134,7 @@ export default function EditDealScreen() {
       description,
       category,
       dealType,
-      offerType,
-      offerValue,
+      offer,
       redemptionCode,
       storeUrl,
       locationName,
@@ -179,7 +175,7 @@ export default function EditDealScreen() {
         let query = supabase
           .from("deals")
           .select(
-            "id, title, brand, discount, type, category, image_url, description, redemption_code, store_url, location_name, location_address, start_time, end_time, show_start_date, show_end_date",
+            "id, title, brand, discount, type, category, image_url, description, redemption_code, store_url, location_name, location_address, start_time, end_time, show_start_date, show_end_date, min_spend, sale_extra_percent, freebie_kind, offpeak_days, offpeak_start, offpeak_end",
           )
           .eq("id", dealId);
 
@@ -208,7 +204,7 @@ export default function EditDealScreen() {
           return;
         }
 
-        const parsed = parseOfferLabel(String(data.discount ?? ""));
+        const nextOffer = offerDraftFromRow(data);
         const start = isoToDate(data.start_time as string | null);
         const end = isoToDate(data.end_time as string | null);
         const nextTitle = String(data.title ?? "");
@@ -226,8 +222,7 @@ export default function EditDealScreen() {
         setDescription(nextDescription);
         setCategory(nextCategory);
         setDealType(nextType);
-        setOfferType(parsed.offerType);
-        setOfferValue(parsed.offerValue);
+        setOffer(nextOffer);
         setRedemptionCode(nextCode);
         setImageUrl(String(data.image_url ?? ""));
         setStoreUrl(nextStoreUrl);
@@ -242,8 +237,7 @@ export default function EditDealScreen() {
           description: nextDescription,
           category: nextCategory,
           dealType: nextType,
-          offerType: parsed.offerType,
-          offerValue: parsed.offerValue,
+          offer: nextOffer,
           redemptionCode: nextCode,
           storeUrl: nextStoreUrl,
           locationName: nextLocationName,
@@ -270,10 +264,7 @@ export default function EditDealScreen() {
   }, [dealId, brandId, brandName, brandLoading, brandError, user]);
 
   const handleOfferTypeChange = useCallback((next: DealOfferType) => {
-    setOfferType(next);
-    if (!isOfferValueRequired(next)) {
-      setOfferValue("");
-    }
+    setOffer((current) => offerTypeChange(current, next));
   }, []);
 
   const handleSubmit = useCallback(async () => {
@@ -290,13 +281,9 @@ export default function EditDealScreen() {
       setError("Deal title is required.");
       return;
     }
-    const offerError = validateOfferValue(offerType, offerValue);
+    const offerError = validateOfferDraft(offer);
     if (offerError) {
       setError(offerError);
-      return;
-    }
-    if (!offerPreview.trim()) {
-      setError("Please choose the offer details.");
       return;
     }
     if (!redemptionCode.trim()) {
@@ -362,7 +349,13 @@ export default function EditDealScreen() {
         title: title.trim(),
         brand: brandName,
         brand_id: brandId,
-        discount: offerPreview,
+        discount: offerPayload.discount,
+        min_spend: offerPayload.min_spend,
+        sale_extra_percent: offerPayload.sale_extra_percent,
+        freebie_kind: offerPayload.freebie_kind,
+        offpeak_days: offerPayload.offpeak_days,
+        offpeak_start: offerPayload.offpeak_start,
+        offpeak_end: offerPayload.offpeak_end,
         type: dealType,
         category,
         image_url: effectiveImageUrl,
@@ -406,7 +399,7 @@ export default function EditDealScreen() {
       setImage(null);
       setSuccess("Offer updated successfully.");
       allowLeave();
-      Alert.alert("Saved", "Offer updated successfully.", [
+      showDialog("Saved", "Offer updated successfully.", [
         { text: "OK", onPress: () => router.back() },
       ]);
     } catch (caught) {
@@ -431,7 +424,8 @@ export default function EditDealScreen() {
     brandName,
     brandError,
     title,
-    offerPreview,
+    offer,
+    offerPayload,
     redemptionCode,
     image,
     imageUrl,
@@ -441,8 +435,6 @@ export default function EditDealScreen() {
     startAt,
     endAt,
     dealType,
-    offerType,
-    offerValue,
     category,
     description,
     showStartDate,
@@ -490,23 +482,11 @@ export default function EditDealScreen() {
 
         <Select
           label="Offer Type"
-          value={offerType}
+          value={offer.offerType}
           options={OFFER_TYPE_OPTIONS}
           onChange={handleOfferTypeChange}
         />
-        {isOfferValueRequired(offerType) ? (
-          <FormField
-            label={getOfferValueLabel(offerType)}
-            value={offerValue}
-            onChangeText={setOfferValue}
-            placeholder={getOfferValuePlaceholder(offerType)}
-          />
-        ) : (
-          <View style={styles.brandBox}>
-            <Text style={styles.brandLabel}>Offer Value</Text>
-            <Text style={styles.brandValue}>Buy 1 Get 1</Text>
-          </View>
-        )}
+        <OfferStructureFields draft={offer} onChange={setOffer} />
 
         <Select
           label="Type"

@@ -1,9 +1,17 @@
+import { Platform } from "react-native";
+
 import { MIN_TAP_TARGET, spacing } from "@/theme";
 
 /** Height of the floating chip row. */
 export const TAB_BAR_HEIGHT = 48;
 
-export const TAB_BAR_RADIUS = TAB_BAR_HEIGHT / 2;
+/** Breathing room between the glass pill edge and the chips inside it. */
+export const TAB_BAR_PILL_PADDING = 6;
+
+/** Full height of the glass pill that holds the chips. */
+export const TAB_BAR_OUTER_HEIGHT = TAB_BAR_HEIGHT + TAB_BAR_PILL_PADDING * 2;
+
+export const TAB_BAR_RADIUS = TAB_BAR_OUTER_HEIGHT / 2;
 
 /** Gap from the left/right screen edges (px-5 container padding). */
 export const TAB_BAR_HORIZONTAL_INSET = 20;
@@ -15,8 +23,17 @@ export const TAB_BAR_HORIZONTAL_INSET = 20;
  */
 export const TAB_BAR_CURVE_GUTTER = 8;
 
-/** Extra lift above the home indicator. */
-export const TAB_BAR_FLOAT_GAP = 10;
+/** Smallest gap between the pill and the screen bottom (no home indicator). */
+export const TAB_BAR_MIN_BOTTOM_GAP = 12;
+
+/**
+ * How far the pill sits into the home-indicator inset. The inset reserves more
+ * room than the indicator needs, so the pill tucks partly into it.
+ */
+export const TAB_BAR_INSET_TUCK = 8;
+
+/** Space kept clear of content below the last scrollable item. */
+export const TAB_BAR_SCROLL_GAP = 24;
 
 export const SEARCH_CHIP_EXPANDED_WIDTH = 112;
 export const SEARCH_CHIP_COLLAPSED_WIDTH = 48;
@@ -56,7 +73,10 @@ export function resolveFloatingTabBarLayout(
     safeRight + TAB_BAR_HORIZONTAL_INSET,
   );
   // One spare pixel so a fractional row cannot clip the last chip on Android.
-  const inner = Math.max(0, windowWidth - left - right - 1);
+  const inner = Math.max(
+    0,
+    windowWidth - left - right - 1 - TAB_BAR_PILL_PADDING * 2,
+  );
 
   const circleBudget =
     inner - SEARCH_CHIP_EXPANDED_WIDTH - TAB_BAR_HEIGHT * SIDE_TAB_COUNT;
@@ -103,13 +123,48 @@ export type MeasuredLayout = {
   height: number;
 };
 
+/** Distance from the screen bottom to the glass pill. */
 export function floatingTabBarBottomOffset(safeBottom: number) {
-  return safeBottom + TAB_BAR_FLOAT_GAP;
+  // iOS tucks into the home-indicator inset; Android clears the system nav bar.
+  const offset =
+    Platform.OS === "android"
+      ? safeBottom + TAB_BAR_INSET_TUCK
+      : safeBottom - TAB_BAR_INSET_TUCK;
+  return Math.max(offset, TAB_BAR_MIN_BOTTOM_GAP);
 }
 
-/** Scroll/list padding so content can clear the floating chips. */
+/**
+ * Scroll/list `paddingBottom` so content clears the glass pill:
+ * pill height + its bottom offset + 24.
+ */
 export function floatingTabBarScrollPadding(safeBottom: number) {
-  return TAB_BAR_HEIGHT + floatingTabBarBottomOffset(safeBottom) + spacing.lg;
+  return (
+    TAB_BAR_OUTER_HEIGHT +
+    floatingTabBarBottomOffset(safeBottom) +
+    TAB_BAR_SCROLL_GAP
+  );
+}
+
+/** Bottom margin that ends a tab list at the top of the pill. */
+export function floatingTabBarViewportInset(safeBottom: number) {
+  return TAB_BAR_OUTER_HEIGHT + floatingTabBarBottomOffset(safeBottom);
+}
+
+/**
+ * How much taller a tab list becomes when the pill hides. Hiding a list that
+ * overflows by less than this makes the list unscrollable, and the pill snaps
+ * back over the last row.
+ */
+export function tabBarHideSlack(safeBottom: number) {
+  return Math.max(0, floatingTabBarViewportInset(safeBottom) - safeBottom);
+}
+
+/**
+ * Scroll padding for tab feeds. Keeps the last row above the pill after the
+ * pill returns, on short phones and tall ones.
+ */
+export function tabBarListBottomPadding(safeBottom: number) {
+  return tabBarHideSlack(safeBottom) + TAB_BAR_SCROLL_GAP;
 }
 
 /** Destination frame for the Search screen input (must match app/(tabs)/search.tsx). */
@@ -138,8 +193,8 @@ export function fallbackSearchChipLayout(
     y:
       windowHeight -
       bottom -
-      TAB_BAR_HEIGHT +
-      (TAB_BAR_HEIGHT - SEARCH_CHIP_HEIGHT) / 2,
+      TAB_BAR_OUTER_HEIGHT +
+      (TAB_BAR_OUTER_HEIGHT - SEARCH_CHIP_HEIGHT) / 2,
     width: chipWidth,
     height: SEARCH_CHIP_HEIGHT,
   };

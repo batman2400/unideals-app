@@ -4,13 +4,15 @@ import { ImagePlus } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 
+import { showDialog } from "@/lib/appDialog";
+
+import { CoverImage } from "@/components/CoverImage";
 import { compressImage } from "@/lib/compressImage";
 import { colors, mediaAspectRatio, radius, spacing } from "@/theme";
 
@@ -54,7 +56,7 @@ export function ImagePickerField({
     if (preparing) return;
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
+      showDialog(
         "Permission needed",
         "Allow photo library access to upload an image.",
       );
@@ -82,7 +84,7 @@ export function ImagePickerField({
         maxEdge: isCircle ? 1024 : undefined,
       });
       if (compressed.fileSize != null && compressed.fileSize > 5 * 1024 * 1024) {
-        Alert.alert(
+        showDialog(
           "Image too large",
           "That photo is still over 5MB after resizing. Please choose another.",
         );
@@ -94,7 +96,7 @@ export function ImagePickerField({
         fileSize: compressed.fileSize,
       });
     } catch {
-      Alert.alert(
+      showDialog(
         "Couldn't prepare that image",
         "Try a different photo. Large pictures are resized before upload.",
       );
@@ -125,7 +127,11 @@ export function ImagePickerField({
             <Text style={styles.placeholderTitle}>Preparing image</Text>
           </View>
         ) : displayUri ? (
-          <Image source={{ uri: displayUri }} style={styles.preview} contentFit="cover" />
+          isCoverFrame ? (
+            <CoverImage uri={displayUri} />
+          ) : (
+            <Image source={{ uri: displayUri }} style={styles.preview} contentFit="cover" />
+          )
         ) : (
           <View style={styles.placeholder}>
             <ImagePlus color={colors.onSurfaceVariant} size={28} />

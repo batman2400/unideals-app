@@ -174,6 +174,11 @@ export const KeyboardFormScroll = forwardRef<ScrollView, KeyboardFormScrollProps
         ref={innerRef}
         {...rest}
         style={[styles.fill, style]}
+        // Lets the iOS native header (translucent on iOS 26) inset the first
+        // field so the status bar / header never covers the top of the form.
+        contentInsetAdjustmentBehavior={
+          rest.contentInsetAdjustmentBehavior ?? "automatic"
+        }
         keyboardShouldPersistTaps={rest.keyboardShouldPersistTaps ?? "handled"}
         keyboardDismissMode={rest.keyboardDismissMode ?? "on-drag"}
         contentContainerStyle={withKeyboardPadding(contentContainerStyle, keyboardInset)}

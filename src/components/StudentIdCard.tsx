@@ -1,15 +1,8 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { BadgeCheck, ShieldQuestion } from "lucide-react-native";
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import {
-  Animated,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import QRCode from "react-native-qrcode-svg";
+import { BadgeCheck, ChevronRight, ShieldQuestion } from "lucide-react-native";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, radius, spacing } from "@/theme";
 
@@ -23,7 +16,6 @@ export interface StudentIdCardProps {
   grade?: string;
   batch?: string;
   department?: string;
-  qrPayload: string;
   status: StudentIdStatus;
   /** Formatted yearly expiry, e.g. "18 Aug 2027". */
   expiresAtLabel?: string | null;
@@ -45,195 +37,117 @@ export function StudentIdCard({
   grade,
   batch,
   department,
-  qrPayload,
   status,
   expiresAtLabel,
   onUnverifiedPress,
 }: StudentIdCardProps) {
-  const progress = useRef(new Animated.Value(0)).current;
-  const flipping = useRef(false);
-  const showingBackRef = useRef(false);
-  const [showingBack, setShowingBack] = useState(false);
-
-  const secondaryLine = isSchoolStudent
-    ? displayValue(grade)
-    : [displayValue(batch, true), displayValue(department, true)]
-        .filter(Boolean)
-        .join(" · ") || "Not set";
-
   const needsVerification =
     (status === "unverified" || status === "expired") && Boolean(onUnverifiedPress);
-
-  const flip = useCallback(() => {
-    if (needsVerification && onUnverifiedPress) {
-      onUnverifiedPress();
-      return;
-    }
-    if (flipping.current) return;
-    flipping.current = true;
-    const next = !showingBackRef.current;
-    showingBackRef.current = next;
-    Animated.timing(progress, {
-      toValue: next ? 1 : 0,
-      duration: 420,
-      useNativeDriver: true,
-    }).start(() => {
-      flipping.current = false;
-      setShowingBack(next);
-    });
-  }, [needsVerification, onUnverifiedPress, progress]);
-
-  const frontRotate = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "180deg"],
-  });
-  const backRotate = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["180deg", "360deg"],
-  });
-  const frontOpacity = progress.interpolate({
-    inputRange: [0, 0.49, 0.5, 1],
-    outputRange: [1, 1, 0, 0],
-  });
-  const backOpacity = progress.interpolate({
-    inputRange: [0, 0.49, 0.5, 1],
-    outputRange: [0, 0, 1, 1],
-  });
-
-  const canShowQr = status === "verified" && qrPayload.length > 0;
-
-  const frontHint =
+  const schoolName = displayValue(institution);
+  const hint =
     status === "expired"
       ? "Tap to re-verify for this year"
       : needsVerification
         ? "Tap to get verified"
-        : expiresAtLabel
-          ? `Valid until ${expiresAtLabel} · Tap to show code`
-          : "Tap to show code";
+        : status === "pending"
+          ? "Verification is in review"
+          : expiresAtLabel
+            ? `Valid until ${expiresAtLabel}`
+            : null;
 
-  const backHint = canShowQr
-    ? expiresAtLabel
-      ? `Valid until ${expiresAtLabel}. Deals use a timed ticket. Tap to flip back.`
-      : "Deals use a timed ticket. Tap to flip back."
-    : "Verify to activate your pass";
+  const card = (
+    <View
+      accessible={!needsVerification}
+      accessibilityRole={needsVerification ? undefined : "summary"}
+      accessibilityLabel={[fullName, schoolName, STATUS_LABEL[status], hint]
+        .filter(Boolean)
+        .join(", ")}
+      style={styles.card}
+    >
+      <CardShell>
+        <View style={styles.topRow}>
+          <View>
+            <Text style={styles.kicker}>Student ID</Text>
+            <Text style={styles.brand}>
+              Uni<Text style={styles.brandAccent}>Deals</Text>
+            </Text>
+          </View>
+          <StatusChip status={status} />
+        </View>
+
+        <View style={styles.identity}>
+          {avatarUrl ? (
+            <Image
+              source={{ uri: avatarUrl }}
+              style={styles.photo}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={[styles.photo, styles.photoFallback]}>
+              <Text style={styles.photoInitial}>
+                {fullName.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <View style={styles.identityText}>
+            <Text style={styles.name} numberOfLines={2}>
+              {fullName}
+            </Text>
+            <Text style={styles.institution} numberOfLines={2}>
+              {schoolName}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.facts}>
+          {isSchoolStudent ? (
+            <Fact label="Grade" value={displayValue(grade)} />
+          ) : (
+            <>
+              <Fact label="Batch" value={displayValue(batch)} />
+              <Fact label="Department" value={displayValue(department)} />
+            </>
+          )}
+        </View>
+
+        {hint ? (
+          <View style={styles.footer}>
+            <Text style={styles.hint} numberOfLines={1}>
+              {hint}
+            </Text>
+            {needsVerification ? (
+              <ChevronRight color={colors.onPrimary} size={16} />
+            ) : null}
+          </View>
+        ) : null}
+      </CardShell>
+    </View>
+  );
+
+  if (!needsVerification) return card;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        needsVerification
-          ? status === "expired"
-            ? "Re-verify student status"
-            : "Get verified"
-          : showingBack
-            ? "Hide student code"
-            : "Show student code"
+        status === "expired" ? "Re-verify student status" : "Get verified"
       }
-      accessibilityState={{ selected: showingBack }}
-      onPress={flip}
-      style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
+      onPress={onUnverifiedPress}
+      style={({ pressed }) => [pressed && styles.pressed]}
     >
-      <View style={styles.stage}>
-        <Animated.View
-          pointerEvents={showingBack ? "none" : "auto"}
-          style={[
-            styles.face,
-            {
-              opacity: frontOpacity,
-              transform: [{ perspective: 1200 }, { rotateY: frontRotate }],
-            },
-          ]}
-        >
-          <CardShell>
-            <View style={styles.topRow}>
-              <View>
-                <Text style={styles.kicker}>Student ID</Text>
-                <Text style={styles.brand}>
-                  Uni<Text style={styles.brandAccent}>Deals</Text>
-                </Text>
-              </View>
-              <StatusChip status={status} />
-            </View>
-
-            <View style={styles.bodyRow}>
-              {avatarUrl ? (
-                <Image
-                  source={{ uri: avatarUrl }}
-                  style={styles.photo}
-                  contentFit="cover"
-                />
-              ) : (
-                <View style={[styles.photo, styles.photoFallback]}>
-                  <Text style={styles.photoInitial}>
-                    {fullName.charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.details}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {fullName}
-                </Text>
-                <Text style={styles.institution} numberOfLines={2}>
-                  {displayValue(institution)}
-                </Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                  {isSchoolStudent ? "Grade / Level" : "Batch · Department"}
-                </Text>
-                <Text style={styles.metaValue} numberOfLines={1}>
-                  {secondaryLine}
-                </Text>
-              </View>
-            </View>
-
-            <Text style={styles.hint}>{frontHint}</Text>
-          </CardShell>
-        </Animated.View>
-
-        <Animated.View
-          pointerEvents={showingBack ? "auto" : "none"}
-          style={[
-            styles.face,
-            {
-              opacity: backOpacity,
-              transform: [{ perspective: 1200 }, { rotateY: backRotate }],
-            },
-          ]}
-        >
-          <CardShell>
-            <View style={styles.topRow}>
-              <Text style={styles.kicker}>Student ID</Text>
-              <StatusChip status={status} />
-            </View>
-
-            <View style={styles.qrWrap}>
-              {canShowQr ? (
-                <View style={styles.qrPlate}>
-                  <QRCode
-                    value={qrPayload}
-                    size={112}
-                    color={colors.primary}
-                    backgroundColor={colors.white}
-                    ecl="H"
-                  />
-                </View>
-              ) : (
-                <View style={[styles.qrPlate, styles.qrLocked]}>
-                  <ShieldQuestion color={colors.onSurfaceVariant} size={28} />
-                  <Text style={styles.qrLockedText}>
-                    {status === "expired"
-                      ? "Re-verify to activate your pass"
-                      : "Verify to activate your pass"}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <Text style={styles.hint}>{backHint}</Text>
-          </CardShell>
-        </Animated.View>
-      </View>
+      {card}
     </Pressable>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text style={styles.factValue} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
   );
 }
 
@@ -245,10 +159,11 @@ function CardShell({ children }: { children: ReactNode }) {
       end={{ x: 1, y: 1 }}
       style={styles.shell}
     >
+      <View style={styles.orb} pointerEvents="none" />
       <LinearGradient
-        colors={["rgba(255,255,255,0.14)", "transparent"]}
+        colors={["rgba(255,255,255,0.16)", "transparent"]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0.55 }}
+        end={{ x: 0.8, y: 0.7 }}
         style={styles.sheen}
         pointerEvents="none"
       />
@@ -264,9 +179,9 @@ function StatusChip({ status }: { status: StudentIdStatus }) {
       style={[styles.chip, verified ? styles.chipVerified : styles.chipMuted]}
     >
       {verified ? (
-        <BadgeCheck color={colors.onPrimaryContainer} size={12} />
+        <BadgeCheck color={colors.onPrimaryContainer} size={13} />
       ) : (
-        <ShieldQuestion color={colors.onPrimary} size={12} />
+        <ShieldQuestion color={colors.onPrimary} size={13} />
       )}
       <Text
         style={[
@@ -280,38 +195,32 @@ function StatusChip({ status }: { status: StudentIdStatus }) {
   );
 }
 
-function displayValue(value?: string, emptyAsBlank = false): string {
+function displayValue(value?: string): string {
   const trimmed = value?.trim();
-  if (trimmed) return trimmed;
-  return emptyAsBlank ? "" : "Not set";
+  return trimmed || "Not set";
 }
 
 const styles = StyleSheet.create({
-  pressable: {
-    width: "100%",
-  },
   pressed: {
-    opacity: 0.96,
+    opacity: 0.94,
   },
-  stage: {
+  card: {
     width: "100%",
-    aspectRatio: 1.62,
-    minHeight: 208,
-  },
-  face: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backfaceVisibility: "hidden",
+    borderRadius: radius.xl,
+    backgroundColor: colors.onPrimaryFixed,
+    shadowColor: colors.onPrimaryFixed,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    elevation: 5,
   },
   shell: {
-    flex: 1,
     borderRadius: radius.xl,
     padding: spacing.lg,
     overflow: "hidden",
-    justifyContent: "space-between",
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
   },
   sheen: {
     position: "absolute",
@@ -319,6 +228,15 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
+  },
+  orb: {
+    position: "absolute",
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    right: -56,
+    bottom: -72,
+    backgroundColor: "rgba(255,255,255,0.07)",
   },
   topRow: {
     flexDirection: "row",
@@ -329,14 +247,15 @@ const styles = StyleSheet.create({
   kicker: {
     fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 1.2,
+    letterSpacing: 1.4,
     textTransform: "uppercase",
-    color: colors.primaryContainer,
+    color: "rgba(222,255,244,0.72)",
   },
   brand: {
-    fontSize: 20,
+    marginTop: 1,
+    fontSize: 15,
     fontWeight: "800",
-    letterSpacing: -0.6,
+    letterSpacing: -0.3,
     color: colors.onPrimary,
   },
   brandAccent: {
@@ -346,8 +265,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: radius.pill,
   },
   chipVerified: {
@@ -357,7 +276,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(222, 255, 244, 0.16)",
   },
   chipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
   },
   chipTextVerified: {
@@ -366,19 +285,18 @@ const styles = StyleSheet.create({
   chipTextMuted: {
     color: colors.onPrimary,
   },
-  bodyRow: {
+  identity: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    flex: 1,
   },
   photo: {
-    width: 72,
-    height: 92,
-    borderRadius: radius.md,
+    width: 64,
+    height: 64,
+    borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainer,
-    borderWidth: 2,
-    borderColor: colors.onPrimary,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.55)",
   },
   photoFallback: {
     alignItems: "center",
@@ -386,66 +304,67 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryContainer,
   },
   photoInitial: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "800",
     color: colors.onPrimaryContainer,
   },
-  details: {
+  identityText: {
     flex: 1,
     minWidth: 0,
     gap: 2,
   },
   name: {
-    fontSize: 18,
+    fontSize: 22,
+    lineHeight: 26,
     fontWeight: "800",
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
     color: colors.onPrimary,
   },
   institution: {
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: "600",
-    color: colors.primaryContainer,
-    marginBottom: 6,
+    color: "rgba(222,255,244,0.88)",
   },
-  meta: {
+  facts: {
+    flexDirection: "row",
+    gap: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255,255,255,0.22)",
+  },
+  fact: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  factLabel: {
     fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
     textTransform: "uppercase",
-    color: colors.primaryContainer,
+    color: "rgba(222,255,244,0.62)",
   },
-  metaValue: {
-    fontSize: 13,
-    fontWeight: "600",
+  factValue: {
+    fontSize: 15,
+    fontWeight: "700",
     color: colors.onPrimary,
   },
-  hint: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.primaryContainer,
-  },
-  qrWrap: {
-    flex: 1,
+  footer: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-  },
-  qrPlate: {
-    padding: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: colors.white,
-  },
-  qrLocked: {
-    width: 148,
-    minHeight: 112,
-    alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
+    marginHorizontal: -spacing.lg,
+    marginBottom: -spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: "rgba(0,0,0,0.16)",
   },
-  qrLockedText: {
+  hint: {
+    flex: 1,
     fontSize: 12,
     fontWeight: "600",
-    textAlign: "center",
-    color: colors.onSurfaceVariant,
+    color: colors.onPrimary,
   },
 });

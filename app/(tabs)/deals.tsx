@@ -1,10 +1,9 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { Bookmark } from "lucide-react-native";
+import { Bookmark, Sparkles, Tag } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -14,21 +13,26 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { DealCard } from "@/components/DealCard";
+import { EmptyState } from "@/components/EmptyState";
 import { PerkCard } from "@/components/PerkCard";
+import { FilterBar, FilterChipRow } from "@/components/FilterBar";
+import { FilterDropdown } from "@/components/FilterDropdown";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { SearchEntryRow } from "@/components/SearchEntryRow";
-import { SegmentedControl } from "@/components/SegmentedControl";
 import {
+  useRevealTabBar,
+  useShowTabBar,
   useTabBarCollapseScrollHandler,
   useTabBarMotion,
+  useTabBarScreenInset,
 } from "@/context/TabBarMotionContext";
 import { partitionDeals } from "@/lib/eventTiming";
 import { asScheduleParam, dealPath, perkPath } from "@/lib/routeParams";
+import { tabBarListBottomPadding } from "@/lib/tabBar";
 import { useDeals } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { PERK_CATEGORIES } from "@/lib/studentPerks";
 import { useStudentPerks } from "@/lib/useStudentPerks";
-import { floatingTabBarScrollPadding } from "@/lib/tabBar";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 import { OFFICIAL_DEAL_CATEGORIES } from "@/types/database";
 
@@ -62,10 +66,13 @@ export default function DealsScreen() {
   const { savedIds, isLoading: savedLoading, toggleSave } = useSavedDeals();
   const { openSearch } = useTabBarMotion();
   const onScroll = useTabBarCollapseScrollHandler();
+  const showTabBar = useShowTabBar();
   const [activeCategory, setActiveCategory] = useState("All");
   const [scheduleTab, setScheduleTab] = useState<ScheduleTab>("all");
   const [catalogue, setCatalogue] = useState<CatalogueTab>("local");
   const [perkCategory, setPerkCategory] = useState("All");
+  useRevealTabBar(`${catalogue}:${scheduleTab}:${activeCategory}:${perkCategory}`);
+  const tabInset = useTabBarScreenInset(insets.bottom);
 
   useEffect(() => {
     const schedule = asScheduleParam(params.schedule);
@@ -109,7 +116,13 @@ export default function DealsScreen() {
   }, [live, comingSoon, scheduleTab, activeCategory]);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <Animated.View
+      style={[
+        styles.root,
+        { paddingTop: insets.top, overflow: "hidden" },
+        tabInset,
+      ]}
+    >
       <View style={styles.stickyHeader}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>Deals</Text>
@@ -138,8 +151,8 @@ export default function DealsScreen() {
           }
         />
 
-        <View style={styles.scheduleWrap}>
-          <SegmentedControl
+        <View style={styles.catalogueWrap}>
+          <FilterBar
             value={catalogue}
             onChange={setCatalogue}
             options={[
@@ -150,71 +163,41 @@ export default function DealsScreen() {
         </View>
 
         {catalogue === "local" ? (
-        <>
-        <View style={styles.scheduleWrap}>
-          <SegmentedControl
-            value={scheduleTab}
-            onChange={setScheduleTab}
-            options={[
-              { value: "all", label: "All", count: deals.length },
-              { value: "live", label: "Live", count: live.length },
-              {
-                value: "coming_soon",
-                label: "Coming Soon",
-                count: comingSoon.length,
-              },
-            ]}
+          <FilterChipRow
+            leading={
+              <FilterDropdown
+                accessibilityLabel="Filter by status"
+                active={scheduleTab !== "all"}
+                value={scheduleTab}
+                onChange={setScheduleTab}
+                options={[
+                  { value: "all", label: "All", count: deals.length },
+                  { value: "live", label: "Live", count: live.length },
+                  {
+                    value: "coming_soon",
+                    label: "Soon",
+                    menuLabel: "Coming soon",
+                    count: comingSoon.length,
+                  },
+                ]}
+              />
+            }
+            options={CATEGORIES.map((category) => ({
+              id: category.value,
+              label: category.label,
+            }))}
+            value={activeCategory}
+            onChange={setActiveCategory}
           />
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryRow}
-        >
-          {CATEGORIES.map((category) => {
-            const isActive = category.value === activeCategory;
-            return (
-              <Pressable
-                key={category.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isActive }}
-                onPress={() => setActiveCategory(category.value)}
-                style={[styles.pill, isActive && styles.pillActive]}
-              >
-                <Text
-                  style={[styles.pillText, isActive && styles.pillTextActive]}
-                >
-                  {category.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        </>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryRow}
-          >
-            {perkCategories.map((category) => {
-              const isActive = category === perkCategory;
-              return (
-                <Pressable
-                  key={category}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
-                  onPress={() => setPerkCategory(category)}
-                  style={[styles.pill, isActive && styles.pillActive]}
-                >
-                  <Text style={[styles.pillText, isActive && styles.pillTextActive]}>
-                    {category}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <FilterChipRow
+            options={perkCategories.map((category) => ({
+              id: category,
+              label: category,
+            }))}
+            value={perkCategory}
+            onChange={setPerkCategory}
+          />
         )}
       </View>
 
@@ -223,19 +206,23 @@ export default function DealsScreen() {
           <ListSkeleton count={4} />
         ) : (
           <Animated.FlatList
+            style={styles.list}
             data={filteredPerks}
             keyExtractor={(perk) => perk.id}
             onScroll={onScroll}
             scrollEventThrottle={16}
             contentContainerStyle={[
               styles.listContent,
-              { paddingBottom: floatingTabBarScrollPadding(insets.bottom) },
+              { paddingBottom: tabBarListBottomPadding(insets.bottom) },
             ]}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
                 refreshing={perksRefreshing}
-                onRefresh={() => void refreshPerks()}
+                onRefresh={() => {
+                  showTabBar();
+                  void refreshPerks();
+                }}
                 tintColor={colors.primary}
               />
             }
@@ -257,21 +244,22 @@ export default function DealsScreen() {
               </View>
             }
             ListEmptyComponent={
-              <View style={styles.stateBlock}>
-                <Text style={styles.stateTitle}>
-                  {perksError
+              <EmptyState
+                icon={<Sparkles color={colors.primary} size={28} />}
+                title={
+                  perksError
                     ? "Could not load perks"
                     : perkCategory === "All"
                       ? "No global perks yet"
-                      : `No ${perkCategory} perks`}
-                </Text>
-                <Text style={styles.stateBody}>
-                  {perksError ??
-                    (perkCategory === "All"
-                      ? "Provider offers will show here after they are published."
-                      : "Try another category.")}
-                </Text>
-              </View>
+                      : `No ${perkCategory} perks`
+                }
+                body={
+                  perksError ??
+                  (perkCategory === "All"
+                    ? "Provider offers will show here after they are published."
+                    : "Try another category.")
+                }
+              />
             }
           />
         )
@@ -279,19 +267,23 @@ export default function DealsScreen() {
         <ListSkeleton count={4} />
       ) : (
         <Animated.FlatList
+          style={styles.list}
           data={filteredDeals}
           keyExtractor={(deal) => String(deal.id)}
           onScroll={onScroll}
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: floatingTabBarScrollPadding(insets.bottom) },
+            { paddingBottom: tabBarListBottomPadding(insets.bottom) },
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
-              onRefresh={() => void refresh()}
+              onRefresh={() => {
+                showTabBar();
+                void refresh();
+              }}
               tintColor={colors.primary}
             />
           }
@@ -313,29 +305,31 @@ export default function DealsScreen() {
             ) : null
           }
           ListEmptyComponent={
-            <View style={styles.stateBlock}>
-              <Text style={styles.stateTitle}>
-                {error
+            <EmptyState
+              icon={<Tag color={colors.primary} size={28} />}
+              title={
+                error
                   ? "Could not load deals"
                   : scheduleTab === "coming_soon"
                     ? "No coming soon deals"
-                    : "No deals match that"}
-              </Text>
-              <Text style={styles.stateBody}>
-                {error
+                    : "No deals match that"
+              }
+              body={
+                error
                   ? error
                   : scheduleTab === "coming_soon"
                     ? "Scheduled deals will appear here until their go-live date."
-                    : "Try a different category or switch back to All."}
-              </Text>
+                    : "Try a different category or switch back to All."
+              }
+            >
               {error ? (
                 <Button label="Retry" onPress={() => void refresh()} />
               ) : null}
-            </View>
+            </EmptyState>
           }
         />
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -345,9 +339,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   stickyHeader: {
-    gap: spacing.sm,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
+    gap: spacing.xs + 2,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs + 2,
     backgroundColor: colors.background,
   },
   titleRow: {
@@ -377,35 +371,15 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
   },
-  scheduleWrap: {
+  catalogueWrap: {
     paddingHorizontal: spacing.lg,
-  },
-  categoryRow: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  pill: {
-    minHeight: MIN_TAP_TARGET,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
-    justifyContent: "center",
-  },
-  pillActive: {
-    backgroundColor: colors.primary,
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceVariant,
-  },
-  pillTextActive: {
-    color: colors.onPrimary,
   },
   perkIntro: {
     gap: spacing.sm,
     marginBottom: spacing.md,
+  },
+  list: {
+    flex: 1,
   },
   listContent: {
     paddingHorizontal: spacing.lg,
@@ -420,17 +394,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.error,
     marginBottom: spacing.sm,
-  },
-  stateBlock: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl * 2,
-    paddingHorizontal: spacing.lg,
-  },
-  stateTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.onBackground,
   },
   stateBody: {
     fontSize: 13,

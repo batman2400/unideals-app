@@ -10,6 +10,7 @@ import {
   initialWindowMetrics,
 } from "react-native-safe-area-context";
 
+import { AppDialogHost } from "@/components/AppDialogHost";
 import { AppUpdateGate, useSplashReleased } from "@/components/AppUpdateGate";
 import { ConfigMissingScreen } from "@/components/ConfigMissingScreen";
 import { SearchMorph } from "@/components/SearchMorph";
@@ -355,6 +356,7 @@ export default function RootLayout() {
               <View style={styles.root}>
                 <NavigationGuard />
                 <SearchMorph />
+                <AppDialogHost />
               </View>
             </TabBarMotionProvider>
           </AuthProvider>

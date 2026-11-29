@@ -1,13 +1,14 @@
-import { Image } from "expo-image";
 import { Calendar, Globe, MapPin } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CoverImage } from "@/components/CoverImage";
+import { GlassChip } from "@/components/GlassChip";
 import {
   formatEventWhen,
   formatLaunchRelative,
   isComingSoonEvent,
 } from "@/lib/eventTiming";
-import { colors, mediaAspectRatio, radius, spacing } from "@/theme";
+import { colors, radius, spacing } from "@/theme";
 import type { CampusEvent } from "@/types/database";
 
 interface EventCardProps {
@@ -25,25 +26,18 @@ export function EventCard({ event, onPress }: EventCardProps) {
       onPress={() => onPress?.(event)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.imageWrap}>
-        {event.coverImageUrl ? (
-          <Image
-            source={{ uri: event.coverImageUrl }}
-            style={styles.image}
-            contentFit="cover"
-            transition={180}
-          />
-        ) : (
-          <View style={[styles.image, styles.imageFallback]}>
+      <CoverImage uri={event.coverImageUrl}>
+        {!event.coverImageUrl ? (
+          <View style={styles.imageFallback}>
             <Calendar color={colors.primary} size={28} />
           </View>
-        )}
+        ) : null}
         {event.category ? (
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>
-              {event.category.replace(/_/g, " ")}
-            </Text>
-          </View>
+          <GlassChip
+            uppercase
+            label={event.category.replace(/_/g, " ")}
+            style={styles.categoryBadge}
+          />
         ) : null}
         {comingSoon ? (
           <View style={styles.comingSoonBadge}>
@@ -52,7 +46,7 @@ export function EventCard({ event, onPress }: EventCardProps) {
             </Text>
           </View>
         ) : null}
-      </View>
+      </CoverImage>
 
       <View style={styles.body}>
         <Text style={styles.when} numberOfLines={1}>
@@ -97,15 +91,8 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.9,
   },
-  imageWrap: {
-    position: "relative",
-  },
-  image: {
-    width: "100%",
-    aspectRatio: mediaAspectRatio,
-    backgroundColor: colors.surfaceContainer,
-  },
   imageFallback: {
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -113,17 +100,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: spacing.md,
     left: spacing.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    backgroundColor: "rgba(252,249,248,0.92)",
-  },
-  categoryText: {
-    fontSize: 10,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-    color: colors.onBackground,
   },
   comingSoonBadge: {
     position: "absolute",

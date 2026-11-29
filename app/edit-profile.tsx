@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -13,14 +15,15 @@ import {
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useAuth } from "@/context/AuthContext";
 import { uploadAvatar } from "@/lib/avatarUpload";
+import { deleteOwnAccount } from "@/lib/deleteAccount";
 import { supabase, toErrorMessage } from "@/lib/supabase";
-import { colors, spacing } from "@/theme";
+import { MIN_TAP_TARGET, colors, spacing } from "@/theme";
 import type { InstitutionType } from "@/types/database";
 
 export default function EditProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user, role, metadata } = useAuth();
+  const { user, role, metadata, signOut } = useAuth();
   const isStudent = role === "student";
 
   const [fullName, setFullName] = useState(
@@ -39,6 +42,7 @@ export default function EditProfileScreen() {
   );
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const email = user?.email ?? "";
@@ -145,6 +149,40 @@ export default function EditProfileScreen() {
     studentType,
   ]);
 
+  const handleDeleteAccount = useCallback(() => {
+    showDialog(
+      "Delete account",
+      "This permanently deletes your UniDeals login, ID photos, related tickets, and push tokens. You cannot undo this.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete account",
+          style: "destructive",
+          onPress: () => {
+            setIsDeleting(true);
+            void deleteOwnAccount()
+              .then(async () => {
+                const result = await signOut();
+                if (result.error) {
+                  console.error("Sign-out after delete:", result.error);
+                }
+              })
+              .catch((caught: unknown) => {
+                const message =
+                  caught instanceof Error
+                    ? caught.message
+                    : "Could not delete your account. Please try again.";
+                showDialog("Could not delete account", message);
+              })
+              .finally(() => {
+                setIsDeleting(false);
+              });
+          },
+        },
+      ],
+    );
+  }, [signOut]);
+
   return (
     <KeyboardFormScroll
       style={styles.root}
@@ -180,6 +218,9 @@ export default function EditProfileScreen() {
           value={fullName}
           onChangeText={setFullName}
           autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
+          importantForAutofill="yes"
           placeholder="Your name"
         />
 
@@ -246,15 +287,36 @@ export default function EditProfileScreen() {
         <Button
           label={isSaving ? "Saving…" : "Save changes"}
           loading={isSaving || isUploadingAvatar}
-          disabled={isUploadingAvatar}
+          disabled={isUploadingAvatar || isDeleting}
           onPress={() => void handleSave()}
         />
         <Button
           label="Cancel"
           variant="ghost"
-          disabled={isSaving || isUploadingAvatar}
+          disabled={isSaving || isUploadingAvatar || isDeleting}
           onPress={() => router.back()}
         />
+
+        <View style={styles.dangerZone}>
+          <Text style={styles.dangerHint}>
+            Permanently removes your login, ID photos, and tickets. This can’t be undone.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Delete account"
+            disabled={isDeleting || isSaving || isUploadingAvatar}
+            onPress={handleDeleteAccount}
+            style={({ pressed }) => [
+              styles.deleteButton,
+              pressed && !isDeleting && styles.deletePressed,
+              (isDeleting || isSaving || isUploadingAvatar) && styles.deleteDisabled,
+            ]}
+          >
+            <Text style={styles.deleteLabel}>
+              {isDeleting ? "Deleting…" : "Delete account"}
+            </Text>
+          </Pressable>
+        </View>
     </KeyboardFormScroll>
   );
 }
@@ -287,6 +349,31 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 13,
     fontWeight: "600",
+    color: colors.error,
+  },
+  dangerZone: {
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+    alignItems: "flex-start",
+  },
+  dangerHint: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.onSurfaceVariant,
+  },
+  deleteButton: {
+    minHeight: MIN_TAP_TARGET,
+    justifyContent: "center",
+  },
+  deletePressed: {
+    opacity: 0.7,
+  },
+  deleteDisabled: {
+    opacity: 0.5,
+  },
+  deleteLabel: {
+    fontSize: 15,
+    fontWeight: "700",
     color: colors.error,
   },
 });

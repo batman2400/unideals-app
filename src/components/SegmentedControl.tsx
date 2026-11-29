@@ -12,15 +12,18 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** Single shorter row; chips share the width equally. */
+  compact?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  compact = false,
 }: SegmentedControlProps<T>) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, compact && styles.rowCompact]}>
       {options.map((option) => {
         const isActive = option.value === value;
         return (
@@ -29,7 +32,11 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected: isActive }}
             onPress={() => onChange(option.value)}
-            style={[styles.chip, isActive && styles.chipActive]}
+            style={[
+              styles.chip,
+              compact && styles.chipCompact,
+              isActive && styles.chipActive,
+            ]}
           >
             <Text style={[styles.label, isActive && styles.labelActive]}>
               {option.label}
@@ -47,6 +54,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
+  },
+  rowCompact: {
+    flexWrap: "nowrap",
+    flex: 1,
+    gap: spacing.xs,
+  },
+  chipCompact: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    alignItems: "center",
   },
   chip: {
     minHeight: MIN_TAP_TARGET,

@@ -1,6 +1,6 @@
 import { useNavigation } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Alert } from "react-native";
+import { showDialog } from "@/lib/appDialog";
 
 /**
  * Blocks leaving a form when `isDirty` is true, unless `allowLeave()` was
@@ -19,7 +19,7 @@ export function useUnsavedChangesGuard(isDirty: boolean): () => void {
       if (allowLeaveRef.current || !isDirty) return;
 
       event.preventDefault();
-      Alert.alert(
+      showDialog(
         "Discard changes?",
         "You have unsaved changes. Leave without saving?",
         [

@@ -1,12 +1,9 @@
-import { Image } from "expo-image";
 import { CalendarDays, Check, MapPin, X } from "lucide-react-native";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -15,7 +12,10 @@ import {
   View,
 } from "react-native";
 
+import { showDialog } from "@/lib/appDialog";
+
 import { Button } from "@/components/Button";
+import { CoverImage } from "@/components/CoverImage";
 import { useKeyboardInset } from "@/components/KeyboardForm";
 import { formatPlace } from "@/lib/maps";
 import { useAdminPendingEvents } from "@/lib/useAdmin";
@@ -32,36 +32,6 @@ function formatWhen(iso: string | null | undefined): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  });
-}
-
-function promptRejectReason(): Promise<string | null> {
-  return new Promise((resolve) => {
-    if (Platform.OS === "ios") {
-      Alert.prompt(
-        "Reject event?",
-        "Optional reason (leave blank to reject without one).",
-        [
-          { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
-          {
-            text: "Reject",
-            style: "destructive",
-            onPress: (text?: string) => resolve(text ?? ""),
-          },
-        ],
-        "plain-text",
-      );
-      return;
-    }
-
-    Alert.alert("Reject event?", "Reject this event submission?", [
-      { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
-      {
-        text: "Reject",
-        style: "destructive",
-        onPress: () => resolve(""),
-      },
-    ]);
   });
 }
 
@@ -86,11 +56,7 @@ function PendingEventCard({
     <View style={styles.card}>
       <View style={styles.cover}>
         {event.coverImageUrl ? (
-          <Image
-            source={{ uri: event.coverImageUrl }}
-            style={styles.coverImage}
-            contentFit="cover"
-          />
+          <CoverImage uri={event.coverImageUrl} />
         ) : (
           <View style={styles.coverPlaceholder}>
             <CalendarDays color={colors.primary} size={36} />
@@ -212,7 +178,7 @@ export default function AdminPendingEventsScreen() {
   const keyboardInset = useKeyboardInset();
   const [rejectReason, setRejectReason] = useState("");
 
-  const confirmAndroidReject = () => {
+  const confirmReject = () => {
     if (!rejectTarget) return;
     const id = rejectTarget.id;
     const reason = rejectReason.trim();
@@ -278,7 +244,7 @@ export default function AdminPendingEventsScreen() {
               event={item}
               acting={actingId === item.id}
               onApprove={() => {
-                Alert.alert(
+                showDialog(
                   "Approve event?",
                   isScheduled
                     ? `Students will see it as Coming Soon until ${publishAt?.toLocaleString()}.`
@@ -295,14 +261,6 @@ export default function AdminPendingEventsScreen() {
                 );
               }}
               onReject={() => {
-                if (Platform.OS === "ios") {
-                  void (async () => {
-                    const reason = await promptRejectReason();
-                    if (reason === null) return;
-                    await reject(item.id, reason);
-                  })();
-                  return;
-                }
                 setRejectTarget(item);
                 setRejectReason("");
               }}
@@ -342,7 +300,7 @@ export default function AdminPendingEventsScreen() {
               />
               <Button
                 label="Reject"
-                onPress={confirmAndroidReject}
+                onPress={confirmReject}
               />
             </View>
           </Pressable>

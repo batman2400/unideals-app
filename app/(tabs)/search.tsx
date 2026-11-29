@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { ChevronLeft, Search } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -10,17 +9,23 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandResultRow } from "@/components/BrandResultRow";
+import { EmptyState } from "@/components/EmptyState";
 import { useKeyboardInset } from "@/components/KeyboardForm";
 import { Button } from "@/components/Button";
 import { DealCard } from "@/components/DealCard";
 import { EventCard } from "@/components/EventCard";
 import { ListSkeleton } from "@/components/ListSkeleton";
-import { SegmentedControl } from "@/components/SegmentedControl";
+import { FilterBar } from "@/components/FilterBar";
 import {
+  useRevealTabBar,
+  useShowTabBar,
+  useTabBarCollapseScrollHandler,
   useTabBarMotion,
+  useTabBarScreenInset,
   type SearchScope,
 } from "@/context/TabBarMotionContext";
 import { brandHubPath, resolveBrandExplore } from "@/lib/brandPath";
@@ -30,10 +35,8 @@ import {
   partitionEvents,
   splitLiveEvents,
 } from "@/lib/eventTiming";
-import {
-  SEARCH_FIELD_HEIGHT,
-  floatingTabBarScrollPadding,
-} from "@/lib/tabBar";
+import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
+import { SEARCH_FIELD_HEIGHT, tabBarListBottomPadding } from "@/lib/tabBar";
 import {
   filterDealBrands,
   filterDeals,
@@ -77,6 +80,8 @@ export default function SearchScreen() {
     q?: string | string[];
   }>();
   const { leaveSearch } = useTabBarMotion();
+  const onScroll = useTabBarCollapseScrollHandler();
+  const showTabBar = useShowTabBar();
   const inputRef = useRef<TextInput>(null);
 
   const { deals, isLoading: dealsLoading, isRefreshing: dealsRefreshing, error: dealsError, refresh: refreshDeals } =
@@ -95,6 +100,7 @@ export default function SearchScreen() {
   const [scope, setScope] = useState<SearchScope>(() =>
     asSearchScope(params.scope),
   );
+  useRevealTabBar(scope);
 
   useEffect(() => {
     setScope(asSearchScope(params.scope));
@@ -213,6 +219,7 @@ export default function SearchScreen() {
   }, [brands, dealPool, eventPool, perks, query, scope]);
 
   const keyboardInset = useKeyboardInset();
+  const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0);
   const isLoading =
     dealsLoading || eventsLoading || (scope === "perks" && perksLoading);
   const isRefreshing = dealsRefreshing || eventsRefreshing || perksRefreshing;
@@ -244,19 +251,23 @@ export default function SearchScreen() {
                 ? "e.g. Spa Ceylon"
                 : scope === "perks"
                   ? "Search global student perks"
-                  : "Search deals, events, and brands"
+                  : "Search deals, events, brands"
             }
             placeholderTextColor={colors.inverseOnSurface}
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(text) => {
+              noteAutofillChange(query, text, "query");
+              setQuery(text);
+            }}
             autoCapitalize="none"
             autoCorrect={false}
             autoFocus={false}
             editable
             returnKeyType="search"
             showSoftInputOnFocus
-            blurOnSubmit={false}
+            blurOnSubmit
             onSubmitEditing={() => {
+              dismissKeyboard();
               const target = resolveBrandExplore(
                 query,
                 brands.map((brand) => brand.name),
@@ -269,9 +280,11 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <View style={styles.body}>
+      <Animated.View
+        style={[styles.body, { overflow: "hidden" }, tabInset]}
+      >
         <View style={styles.scopeWrap}>
-          <SegmentedControl
+          <FilterBar
             value={scope}
             onChange={(next) => {
               setScope(next);
@@ -290,9 +303,12 @@ export default function SearchScreen() {
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : (
-        <FlatList
+        <Animated.FlatList
+          style={styles.list}
           data={items}
           keyExtractor={(item) => item.id}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={[
@@ -300,8 +316,8 @@ export default function SearchScreen() {
             {
               paddingBottom:
                 keyboardInset > 0
-                  ? keyboardInset + 24
-                  : floatingTabBarScrollPadding(insets.bottom),
+                  ? keyboardInset + spacing.lg
+                  : tabBarListBottomPadding(insets.bottom),
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -309,6 +325,8 @@ export default function SearchScreen() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={() => {
+                dismissKeyboard();
+                showTabBar();
                 void refreshDeals();
                 void refreshEvents();
                 void refreshPerks();
@@ -372,20 +390,19 @@ export default function SearchScreen() {
             ) : null
           }
           ListEmptyComponent={
-            <View style={styles.stateBlock}>
-              <Text style={styles.stateTitle}>
-                {error ? "Could not load results" : "No matches"}
-              </Text>
-              <Text style={styles.stateBody}>
-                {error
+            <EmptyState
+              icon={<Search color={colors.primary} size={28} />}
+              title={error ? "Could not load results" : "No matches"}
+              body={
+                error
                   ? error
-                  : "Try a different search term or switch All / Deals / Events / Brands / Perks."}
-              </Text>
-            </View>
+                  : "Try a different search term or switch All, Deals, Events, Brands, or Perks."
+              }
+            />
           }
         />
       )}
-      </View>
+      </Animated.View>
       </View>
     </View>
   );
@@ -437,6 +454,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  list: {
+    flex: 1,
+  },
   listContent: {
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
@@ -457,23 +477,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: colors.error,
-  },
-  stateBlock: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl * 2,
-    paddingHorizontal: spacing.lg,
-  },
-  stateTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.onBackground,
-  },
-  stateBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: "center",
-    color: colors.onSurfaceVariant,
   },
   pressed: {
     opacity: 0.85,

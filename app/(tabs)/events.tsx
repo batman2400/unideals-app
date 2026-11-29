@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -13,18 +12,23 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { EventCard } from "@/components/EventCard";
+import { FilterChipRow } from "@/components/FilterBar";
+import { FilterDropdown } from "@/components/FilterDropdown";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import { SearchEntryRow } from "@/components/SearchEntryRow";
-import { SegmentedControl } from "@/components/SegmentedControl";
 import {
+  useRevealTabBar,
+  useShowTabBar,
   useTabBarCollapseScrollHandler,
   useTabBarMotion,
+  useTabBarScreenInset,
 } from "@/context/TabBarMotionContext";
 import { partitionEvents, splitLiveEvents } from "@/lib/eventTiming";
 import { asScheduleParam, eventPath } from "@/lib/routeParams";
+import { tabBarListBottomPadding } from "@/lib/tabBar";
 import { useEvents } from "@/lib/useEvents";
-import { floatingTabBarScrollPadding } from "@/lib/tabBar";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 import { EVENT_CATEGORY_OPTIONS } from "@/types/database";
 
@@ -46,8 +50,11 @@ export default function EventsScreen() {
   const { events, isLoading, isRefreshing, error, refresh } = useEvents();
   const { openSearch } = useTabBarMotion();
   const onScroll = useTabBarCollapseScrollHandler();
+  const showTabBar = useShowTabBar();
   const [activeCategory, setActiveCategory] = useState("All");
   const [scheduleTab, setScheduleTab] = useState<ScheduleTab>("all");
+  useRevealTabBar(`${scheduleTab}:${activeCategory}`);
+  const tabInset = useTabBarScreenInset(insets.bottom);
 
   useEffect(() => {
     const schedule = asScheduleParam(params.schedule);
@@ -79,7 +86,13 @@ export default function EventsScreen() {
   const visibleTotal = current.length + comingSoon.length;
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <Animated.View
+      style={[
+        styles.root,
+        { paddingTop: insets.top, overflow: "hidden" },
+        tabInset,
+      ]}
+    >
       <View style={styles.stickyHeader}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>Events</Text>
@@ -102,65 +115,57 @@ export default function EventsScreen() {
           onPress={(layout) => openSearch(layout, { scope: "events" })}
         />
 
-        <View style={styles.scheduleWrap}>
-          <SegmentedControl
-            value={scheduleTab}
-            onChange={setScheduleTab}
-            options={[
-              { value: "all", label: "All", count: visibleTotal },
-              { value: "live", label: "Live", count: current.length },
-              {
-                value: "coming_soon",
-                label: "Coming Soon",
-                count: comingSoon.length,
-              },
-            ]}
+        {isLoading || visibleTotal > 0 ? (
+          <FilterChipRow
+            leading={
+              <FilterDropdown
+                accessibilityLabel="Filter by schedule"
+                active={scheduleTab !== "all"}
+                value={scheduleTab}
+                onChange={setScheduleTab}
+                options={[
+                  { value: "all", label: "All", count: visibleTotal },
+                  { value: "live", label: "Live", count: current.length },
+                  {
+                    value: "coming_soon",
+                    label: "Soon",
+                    menuLabel: "Coming soon",
+                    count: comingSoon.length,
+                  },
+                ]}
+              />
+            }
+            options={CATEGORIES.map((category) => ({
+              id: category.value,
+              label: category.label,
+            }))}
+            value={activeCategory}
+            onChange={setActiveCategory}
           />
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryRow}
-        >
-          {CATEGORIES.map((category) => {
-            const isActive = category.value === activeCategory;
-            return (
-              <Pressable
-                key={category.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isActive }}
-                onPress={() => setActiveCategory(category.value)}
-                style={[styles.pill, isActive && styles.pillActive]}
-              >
-                <Text
-                  style={[styles.pillText, isActive && styles.pillTextActive]}
-                >
-                  {category.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        ) : null}
       </View>
 
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : (
         <Animated.FlatList
+          style={styles.list}
           data={filteredEvents}
           keyExtractor={(event) => event.id}
           onScroll={onScroll}
           scrollEventThrottle={16}
-          contentContainerStyle={[
+            contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: floatingTabBarScrollPadding(insets.bottom) },
+            { paddingBottom: tabBarListBottomPadding(insets.bottom) },
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
-              onRefresh={() => void refresh()}
+              onRefresh={() => {
+                showTabBar();
+                void refresh();
+              }}
               tintColor={colors.primary}
             />
           }
@@ -179,32 +184,31 @@ export default function EventsScreen() {
             ) : null
           }
           ListEmptyComponent={
-            <View style={styles.stateBlock}>
-              <View style={styles.emptyIconWrap}>
-                <CalendarDays color={colors.primary} size={28} />
-              </View>
-              <Text style={styles.stateTitle}>
-                {error
+            <EmptyState
+              icon={<CalendarDays color={colors.primary} size={28} />}
+              title={
+                error
                   ? "Could not load events"
                   : visibleTotal === 0
                     ? "No events scheduled right now"
                     : scheduleTab === "coming_soon"
                       ? "No coming soon events"
-                      : "No events match that"}
-              </Text>
-              <Text style={styles.stateBody}>
-                {error
+                      : "No events match that"
+              }
+              body={
+                error
                   ? error
                   : visibleTotal === 0
-                    ? "No events scheduled right now — check back soon for upcoming campus events and university society meetups, or submit one yourself."
+                    ? "Check back soon for campus events and society meetups, or submit one yourself."
                     : scheduleTab === "coming_soon"
                       ? "Scheduled listings will appear here until their go-live date."
-                      : "Try switching back to All or selecting a different category."}
-              </Text>
+                      : "Try switching back to All or selecting a different category."
+              }
+            >
               {error ? (
                 <Button label="Retry" onPress={() => void refresh()} />
               ) : visibleTotal === 0 ? (
-                <View style={styles.emptyActionRow}>
+                <>
                   <Button
                     label="Submit an Event"
                     onPress={() => router.push("/create-event" as Href)}
@@ -214,7 +218,7 @@ export default function EventsScreen() {
                     variant="secondary"
                     onPress={() => router.push("/deals" as Href)}
                   />
-                </View>
+                </>
               ) : activeCategory !== "All" || scheduleTab !== "all" ? (
                 <Button
                   label="Show All Events"
@@ -225,11 +229,11 @@ export default function EventsScreen() {
                   }}
                 />
               ) : null}
-            </View>
+            </EmptyState>
           }
         />
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -272,31 +276,8 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.onPrimary,
   },
-  scheduleWrap: {
-    paddingHorizontal: spacing.lg,
-  },
-  categoryRow: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  pill: {
-    minHeight: MIN_TAP_TARGET,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
-    justifyContent: "center",
-  },
-  pillActive: {
-    backgroundColor: colors.primary,
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.onSurfaceVariant,
-  },
-  pillTextActive: {
-    color: colors.onPrimary,
+  list: {
+    flex: 1,
   },
   listContent: {
     paddingHorizontal: spacing.lg,
@@ -312,40 +293,7 @@ const styles = StyleSheet.create({
     color: colors.error,
     marginBottom: spacing.sm,
   },
-  stateBlock: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl * 2,
-    paddingHorizontal: spacing.lg,
-  },
-  stateTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.onBackground,
-  },
-  stateBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: "center",
-    color: colors.onSurfaceVariant,
-  },
   pressed: {
     opacity: 0.85,
-  },
-  emptyIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.xs,
-  },
-  emptyActionRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    flexWrap: "wrap",
-    justifyContent: "center",
   },
 });

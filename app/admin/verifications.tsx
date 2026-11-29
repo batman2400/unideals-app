@@ -4,7 +4,6 @@ import { Check, X } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -13,6 +12,8 @@ import {
   TextInput,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 
 import {
   requestKeyboardScroll,
@@ -258,7 +259,7 @@ export default function AdminVerificationsScreen() {
 
   const confirmApprove = useCallback(
     (item: ManualVerification) => {
-      Alert.alert(
+      showDialog(
         "Approve verification?",
         "Grant this student verified status?",
         [

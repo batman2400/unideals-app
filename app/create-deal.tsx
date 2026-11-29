@@ -1,13 +1,14 @@
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   Pressable,
   StyleSheet,
   Switch,
   Text,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -21,18 +22,18 @@ import {
 import { LocationField } from "@/components/LocationField";
 import { Select } from "@/components/Select";
 import { useAuth } from "@/context/AuthContext";
+import { OfferStructureFields, offerTypeChange } from "@/components/OfferStructureFields";
 import {
-  buildOfferLabel,
   DEAL_CATEGORY_OPTIONS,
   DEAL_TYPE_OPTIONS,
+  emptyOfferDraft,
   generateRedemptionCode,
-  getOfferValueLabel,
-  getOfferValuePlaceholder,
-  isOfferValueRequired,
   OFFER_TYPE_OPTIONS,
-  validateOfferValue,
+  offerColumnPayload,
+  validateOfferDraft,
   validateSchedule,
   type DealCategory,
+  type OfferDraft,
 } from "@/lib/dealForm";
 import { uploadDealImage } from "@/lib/dealImageUpload";
 import { asHttpUrl } from "@/lib/httpUrl";
@@ -70,8 +71,7 @@ export default function CreateDealScreen() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<DealCategory>("Fashion");
   const [dealType, setDealType] = useState<DealType>("Online");
-  const [offerType, setOfferType] = useState<DealOfferType>("percentage_off");
-  const [offerValue, setOfferValue] = useState("");
+  const [offer, setOffer] = useState<OfferDraft>(emptyOfferDraft);
   const [startAt, setStartAt] = useState<Date | null>(null);
   const [endAt, setEndAt] = useState<Date | null>(null);
   const [showStartDate, setShowStartDate] = useState(false);
@@ -84,17 +84,18 @@ export default function CreateDealScreen() {
   const [submitStage, setSubmitStage] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const offerPreview = useMemo(
-    () => buildOfferLabel(offerType, offerValue),
-    [offerType, offerValue],
-  );
+  const offerPayload = useMemo(() => offerColumnPayload(offer), [offer]);
+  const offerPreview = offerPayload.discount;
 
   const isDirty = useMemo(
     () =>
       Boolean(
         title.trim() ||
           description.trim() ||
-          offerValue.trim() ||
+          offer.offerValue.trim() ||
+          offer.minSpend.trim() ||
+          offer.saleExtraPercent.trim() ||
+          offer.offpeakEnabled ||
           storeUrl.trim() ||
           locationName.trim() ||
           locationAddress.trim() ||
@@ -102,7 +103,7 @@ export default function CreateDealScreen() {
           endAt ||
           image ||
           dealType !== "Online" ||
-          offerType !== "percentage_off" ||
+          offer.offerType !== "percentage_off" ||
           category !== "Fashion" ||
           showStartDate ||
           showEndDate,
@@ -110,7 +111,7 @@ export default function CreateDealScreen() {
     [
       title,
       description,
-      offerValue,
+      offer,
       storeUrl,
       locationName,
       locationAddress,
@@ -118,7 +119,6 @@ export default function CreateDealScreen() {
       endAt,
       image,
       dealType,
-      offerType,
       category,
       showStartDate,
       showEndDate,
@@ -127,10 +127,7 @@ export default function CreateDealScreen() {
   const allowLeave = useUnsavedChangesGuard(isDirty);
 
   const handleOfferTypeChange = useCallback((next: DealOfferType) => {
-    setOfferType(next);
-    if (!isOfferValueRequired(next)) {
-      setOfferValue("");
-    }
+    setOffer((current) => offerTypeChange(current, next));
   }, []);
 
   const handleSubmit = useCallback(async () => {
@@ -154,13 +151,9 @@ export default function CreateDealScreen() {
       setError("Deal title is required.");
       return;
     }
-    const offerError = validateOfferValue(offerType, offerValue);
+    const offerError = validateOfferDraft(offer);
     if (offerError) {
       setError(offerError);
-      return;
-    }
-    if (!offerPreview.trim()) {
-      setError("Please choose the offer details.");
       return;
     }
     if (!image) {
@@ -219,7 +212,13 @@ export default function CreateDealScreen() {
         title: title.trim(),
         brand: brandName,
         brand_id: brandId,
-        discount: offerPreview,
+        discount: offerPayload.discount,
+        min_spend: offerPayload.min_spend,
+        sale_extra_percent: offerPayload.sale_extra_percent,
+        freebie_kind: offerPayload.freebie_kind,
+        offpeak_days: offerPayload.offpeak_days,
+        offpeak_start: offerPayload.offpeak_start,
+        offpeak_end: offerPayload.offpeak_end,
         type: dealType,
         category,
         image_url: publicUrl,
@@ -256,7 +255,7 @@ export default function CreateDealScreen() {
       const scheduledForLater = !!startAt && startAt.getTime() > Date.now();
 
       allowLeave();
-      Alert.alert(
+      showDialog(
         "Deal published",
         scheduledForLater
           ? "Students will see it as Coming Soon until the start date."
@@ -287,7 +286,8 @@ export default function CreateDealScreen() {
     brandId,
     brandError,
     title,
-    offerPreview,
+    offer,
+    offerPayload,
     image,
     storeUrl,
     locationName,
@@ -295,8 +295,6 @@ export default function CreateDealScreen() {
     startAt,
     endAt,
     dealType,
-    offerType,
-    offerValue,
     category,
     description,
     showStartDate,
@@ -358,23 +356,11 @@ export default function CreateDealScreen() {
         <Text style={styles.section}>2. Offer details</Text>
         <Select
           label="Offer Type"
-          value={offerType}
+          value={offer.offerType}
           options={OFFER_TYPE_OPTIONS}
           onChange={handleOfferTypeChange}
         />
-        {isOfferValueRequired(offerType) ? (
-          <FormField
-            label={getOfferValueLabel(offerType)}
-            value={offerValue}
-            onChangeText={setOfferValue}
-            placeholder={getOfferValuePlaceholder(offerType)}
-          />
-        ) : (
-          <View style={styles.brandBox}>
-            <Text style={styles.brandLabel}>Offer Value</Text>
-            <Text style={styles.brandValue}>Buy 1 Get 1</Text>
-          </View>
-        )}
+        <OfferStructureFields draft={offer} onChange={setOffer} />
         <Select
           label="Type"
           value={dealType}

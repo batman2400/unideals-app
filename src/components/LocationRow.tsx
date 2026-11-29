@@ -1,4 +1,6 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { ChevronRight, MapPin } from "lucide-react-native";
 
 import { formatPlace, openInMaps } from "@/lib/maps";
@@ -57,7 +59,7 @@ export function LocationRow({
         void openInMaps({ name: cleanName, address: cleanAddress }).then(
           (opened) => {
             if (!opened) {
-              Alert.alert(
+              showDialog(
                 "Could not open Maps",
                 "No maps app is available on this device.",
               );
