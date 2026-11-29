@@ -24,7 +24,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   SEARCH_MORPH_MS,
   fallbackSearchChipLayout,
-  floatingTabBarViewportInset,
   tabBarHideSlack,
   type MeasuredLayout,
 } from "@/lib/tabBar";
@@ -305,28 +304,15 @@ export function useTabBarScreenInset(
   suspended = false,
   pinned = false,
 ) {
-  const { collapsed } = useTabBarMotion();
-  const suspendedValue = useSharedValue(suspended ? 1 : 0);
-  const pinnedValue = useSharedValue(pinned ? 1 : 0);
-  const reservedValue = useSharedValue(floatingTabBarViewportInset(safeBottom));
-  const safeValue = useSharedValue(safeBottom);
-
-  useEffect(() => {
-    suspendedValue.value = suspended ? 1 : 0;
-    pinnedValue.value = pinned ? 1 : 0;
-    reservedValue.value = floatingTabBarViewportInset(safeBottom);
-    safeValue.value = safeBottom;
-  }, [pinned, pinnedValue, reservedValue, safeBottom, safeValue, suspended, suspendedValue]);
-
-  return useAnimatedStyle(() => {
-    if (suspendedValue.value === 1) return { marginBottom: 0 };
-    if (pinnedValue.value === 1) return { marginBottom: reservedValue.value };
-    const shown = 1 - collapsed.value;
-    return {
-      marginBottom:
-        safeValue.value + (reservedValue.value - safeValue.value) * shown,
-    };
-  });
+  // The list now runs to the bottom edge so its content scrolls under the
+  // glass pill (that is what makes the glass visible). The pill no longer
+  // takes space from the list, so there is nothing to reserve here; each list
+  // ends with `tabBarListBottomPadding` instead. The arguments stay so the
+  // call sites do not change.
+  void safeBottom;
+  void suspended;
+  void pinned;
+  return useAnimatedStyle(() => ({ marginBottom: 0 }));
 }
 
 /** Bring the pill back from a JS event, such as pull-to-refresh. */

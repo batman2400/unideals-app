@@ -31,7 +31,7 @@ import { VerificationPanel } from "@/components/VerificationPanel";
 import { useAuth } from "@/context/AuthContext";
 import { useTabBarScreenInset } from "@/context/TabBarMotionContext";
 import { showDialog } from "@/lib/appDialog";
-import { TAB_BAR_SCROLL_GAP } from "@/lib/tabBar";
+import { tabBarListBottomPadding } from "@/lib/tabBar";
 import {
   applicationSubtitle,
   useBrandApplication,
@@ -146,7 +146,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
           paddingBottom:
             keyboardInset > 0
               ? keyboardInset + spacing.lg
-              : TAB_BAR_SCROLL_GAP,
+              : tabBarListBottomPadding(insets.bottom),
         },
       ]}
     >

@@ -160,11 +160,12 @@ export function tabBarHideSlack(safeBottom: number) {
 }
 
 /**
- * Scroll padding for tab feeds. Keeps the last row above the pill after the
- * pill returns, on short phones and tall ones.
+ * Scroll padding for tab feeds. Lists run to the bottom edge of the screen so
+ * content scrolls under the glass pill; this padding lets the last row come to
+ * rest just above it.
  */
 export function tabBarListBottomPadding(safeBottom: number) {
-  return tabBarHideSlack(safeBottom) + TAB_BAR_SCROLL_GAP;
+  return floatingTabBarScrollPadding(safeBottom);
 }
 
 /** Destination frame for the Search screen input (must match app/(tabs)/search.tsx). */

@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
     borderRadius: TAB_BAR_RADIUS,
     // Gives the pill a shadow shape; the blur / glass fill sits on top.
-    backgroundColor: "rgba(252, 249, 248, 0.4)",
+    backgroundColor: "rgba(252, 249, 248, 0.16)",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.14,
