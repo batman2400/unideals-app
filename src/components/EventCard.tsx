@@ -2,7 +2,6 @@ import { Calendar, Globe, MapPin } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CoverImage } from "@/components/CoverImage";
-import { GlassChip } from "@/components/GlassChip";
 import {
   formatEventWhen,
   formatLaunchRelative,
@@ -32,13 +31,6 @@ export function EventCard({ event, onPress }: EventCardProps) {
             <Calendar color={colors.primary} size={28} />
           </View>
         ) : null}
-        {event.category ? (
-          <GlassChip
-            uppercase
-            label={event.category.replace(/_/g, " ")}
-            style={styles.categoryBadge}
-          />
-        ) : null}
         {comingSoon ? (
           <View style={styles.comingSoonBadge}>
             <Text style={styles.comingSoonText}>
@@ -49,6 +41,11 @@ export function EventCard({ event, onPress }: EventCardProps) {
       </CoverImage>
 
       <View style={styles.body}>
+        {event.category ? (
+          <Text style={styles.category} numberOfLines={1}>
+            {event.category.replace(/_/g, " ")}
+          </Text>
+        ) : null}
         <Text style={styles.when} numberOfLines={1}>
           {formatEventWhen(event)}
         </Text>
@@ -96,11 +93,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  categoryBadge: {
-    position: "absolute",
-    top: spacing.md,
-    left: spacing.md,
-  },
   comingSoonBadge: {
     position: "absolute",
     top: spacing.md,
@@ -118,6 +110,13 @@ const styles = StyleSheet.create({
   body: {
     padding: spacing.lg,
     gap: spacing.xs,
+  },
+  category: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.onSurfaceVariant,
   },
   when: {
     fontSize: 11,

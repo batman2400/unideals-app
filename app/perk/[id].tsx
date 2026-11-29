@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { BadgeCheck, Globe } from "lucide-react-native";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -12,6 +13,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import {
+  DetailBody,
+  DetailCard,
+  DetailHeading,
+  DetailScreen,
+  FactLine,
+  MetaPill,
+  StepLine,
+} from "@/components/DetailLayout";
 import { PerkLogo } from "@/components/PerkLogo";
 import {
   formatVerifiedOn,
@@ -20,6 +30,14 @@ import {
 } from "@/lib/studentPerks";
 import { useStudentPerk } from "@/lib/useStudentPerks";
 import { colors, spacing } from "@/theme";
+
+function offerHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
 
 export default function PerkDetailScreen() {
   const router = useRouter();
@@ -31,117 +49,156 @@ export default function PerkDetailScreen() {
 
   if (isLoading && !perk) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
+      <DetailScreen>
+        <View style={styles.centered}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      </DetailScreen>
     );
   }
 
   if (!perk) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.title}>Perk unavailable</Text>
-        <Text style={styles.body}>{error ?? "This perk may have been removed."}</Text>
-        {error ? (
-          <Button
-            label="Try again"
-            onPress={() => void refresh()}
-            variant="secondary"
-          />
-        ) : null}
-        <Button label="Back" onPress={() => router.back()} />
-      </View>
+      <DetailScreen>
+        <View style={styles.centered}>
+          <Text style={styles.errorTitle}>Perk unavailable</Text>
+          <Text style={styles.errorBody}>
+            {error ?? "This perk may have been removed."}
+          </Text>
+          {error ? (
+            <Button
+              label="Try again"
+              onPress={() => void refresh()}
+              variant="secondary"
+            />
+          ) : null}
+          <Button label="Back" onPress={() => router.back()} />
+        </View>
+      </DetailScreen>
     );
   }
 
   const verified = formatVerifiedOn(perk.lastVerifiedOn);
   const offerUrl = officialHttpsUrl(perk.officialUrl);
+  const host = offerUrl ? offerHost(offerUrl) : "";
+  const showCategory =
+    Boolean(perk.category) &&
+    perk.category?.trim().toLowerCase() !== "other";
+  const openOffer = () => {
+    if (!offerUrl) {
+      setLinkError("This offer link is not available.");
+      return;
+    }
+    void Linking.openURL(offerUrl).catch(() => {
+      setLinkError("Couldn't open the provider's site.");
+    });
+  };
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: insets.bottom + spacing.xxl },
-      ]}
-    >
-      <View style={styles.header}>
-        <PerkLogo providerName={perk.providerName} logoUrl={perk.logoUrl} size={56} />
-        <View style={styles.headerText}>
-          <Text style={styles.kicker}>Global student perk</Text>
-          <Text style={styles.title}>{perk.providerName}</Text>
-          {perk.category ? <Text style={styles.category}>{perk.category}</Text> : null}
-        </View>
-      </View>
-
-      <Text style={styles.summary}>{perk.summary}</Text>
-      {perk.availability ? (
-        <Text style={styles.meta}>Available: {perk.availability}</Text>
-      ) : null}
-      {verified ? <Text style={styles.meta}>Last verified on {verified}</Text> : null}
-
-      {perk.eligibility ? (
-        <View style={styles.block}>
-          <Text style={styles.heading}>Who can claim it</Text>
-          <Text style={styles.body}>{perk.eligibility}</Text>
-        </View>
-      ) : null}
-
-      {perk.claimSteps.length > 0 ? (
-        <View style={styles.block}>
-          <Text style={styles.heading}>How to claim it</Text>
-          {perk.claimSteps.map((step, index) => (
-            <Text key={`${index}-${step}`} style={styles.body}>
-              {index + 1}. {step}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-
-      <Text style={styles.disclaimer}>{perkDisclaimer(perk.providerName)}</Text>
-      <Text style={styles.body}>
-        UniDeals does not check your eligibility or issue this offer. The
-        provider's site and terms apply.
-      </Text>
-
-      {linkError ? <Text style={styles.error}>{linkError}</Text> : null}
-      <Button
-        label="Get this perk"
-        disabled={!offerUrl}
-        onPress={() => {
-          if (!offerUrl) {
-            setLinkError("This offer link is not available.");
-            return;
-          }
-          void Linking.openURL(offerUrl).catch(() => {
-            setLinkError("Couldn't open the provider's site.");
-          });
+    <DetailScreen>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{
+          paddingTop: spacing.md,
+          paddingBottom: insets.bottom + spacing.xxl,
         }}
-      />
-      {offerUrl ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => {
-            void Linking.openURL(offerUrl).catch(() => {
-              setLinkError("Couldn't open the provider's site.");
-            });
-          }}
-        >
-          <Text style={styles.url}>{offerUrl}</Text>
-        </Pressable>
-      ) : null}
-    </ScrollView>
+        showsVerticalScrollIndicator={false}
+      >
+        <DetailBody>
+          <DetailCard>
+            <View style={styles.identity}>
+              <PerkLogo
+                providerName={perk.providerName}
+                logoUrl={perk.logoUrl}
+                size={64}
+              />
+              <View style={styles.identityText}>
+                <Text style={styles.kicker}>Global student perk</Text>
+                <Text style={styles.title}>{perk.providerName}</Text>
+              </View>
+            </View>
+            {showCategory && perk.category ? (
+              <MetaPill label={perk.category} />
+            ) : null}
+            <Text style={styles.summary}>{perk.summary}</Text>
+          </DetailCard>
+
+          {perk.availability || verified ? (
+            <DetailCard flush>
+              {perk.availability ? (
+                <FactLine
+                  divided={Boolean(verified)}
+                  icon={<Globe color={colors.primary} size={18} />}
+                  label="Available"
+                  value={perk.availability}
+                />
+              ) : null}
+              {verified ? (
+                <FactLine
+                  icon={<BadgeCheck color={colors.primary} size={18} />}
+                  label="Last verified"
+                  value={verified}
+                />
+              ) : null}
+            </DetailCard>
+          ) : null}
+
+          {perk.eligibility ? (
+            <DetailCard>
+              <DetailHeading>Who can claim it</DetailHeading>
+              <Text style={styles.body}>{perk.eligibility}</Text>
+            </DetailCard>
+          ) : null}
+
+          {perk.claimSteps.length > 0 ? (
+            <DetailCard>
+              <DetailHeading>How to claim it</DetailHeading>
+              <View style={styles.steps}>
+                {perk.claimSteps.map((step, index) => (
+                  <StepLine
+                    key={`${index}-${step}`}
+                    index={index + 1}
+                    text={step}
+                  />
+                ))}
+              </View>
+            </DetailCard>
+          ) : null}
+
+          <DetailCard tint="muted">
+            <Text style={styles.note}>
+              {perkDisclaimer(perk.providerName)}
+              {"\n"}
+              UniDeals does not check your eligibility or issue this offer. The
+              provider's site and terms apply.
+            </Text>
+          </DetailCard>
+
+          {linkError ? <Text style={styles.error}>{linkError}</Text> : null}
+          <Button
+            label="Get this perk"
+            disabled={!offerUrl}
+            onPress={openOffer}
+          />
+          {host && offerUrl ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Opens ${host}`}
+              onPress={openOffer}
+              style={styles.hostLink}
+            >
+              <Text style={styles.host}>Opens {host}</Text>
+            </Pressable>
+          ) : null}
+        </DetailBody>
+      </ScrollView>
+    </DetailScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  scroll: {
     flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.md,
   },
   centered: {
     flex: 1,
@@ -149,59 +206,44 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: spacing.md,
     padding: spacing.lg,
-    backgroundColor: colors.background,
   },
-  header: {
+  identity: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
   },
-  headerText: {
+  identityText: {
     flex: 1,
     gap: 2,
   },
   kicker: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
     textTransform: "uppercase",
     color: colors.primary,
   },
   title: {
-    fontSize: 24,
+    fontSize: 22,
+    lineHeight: 26,
     fontWeight: "800",
+    letterSpacing: -0.5,
     color: colors.onBackground,
-  },
-  category: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.onSurfaceVariant,
   },
   summary: {
     fontSize: 16,
     lineHeight: 23,
     color: colors.onBackground,
   },
-  meta: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.onSurfaceVariant,
-  },
-  block: {
-    gap: spacing.xs,
-  },
-  heading: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.onBackground,
-  },
   body: {
     fontSize: 15,
     lineHeight: 22,
     color: colors.onSurfaceVariant,
-    textAlign: "left",
   },
-  disclaimer: {
+  steps: {
+    gap: spacing.md,
+  },
+  note: {
     fontSize: 13,
     lineHeight: 18,
     color: colors.onSurfaceVariant,
@@ -209,10 +251,25 @@ const styles = StyleSheet.create({
   error: {
     color: colors.error,
     fontSize: 14,
+    fontWeight: "600",
   },
-  url: {
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.onBackground,
+  },
+  errorBody: {
     fontSize: 14,
-    lineHeight: 20,
-    color: colors.primary,
+    textAlign: "center",
+    color: colors.onSurfaceVariant,
+  },
+  hostLink: {
+    alignSelf: "stretch",
+  },
+  host: {
+    textAlign: "center",
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.onSurfaceVariant,
   },
 });

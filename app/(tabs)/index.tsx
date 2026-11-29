@@ -18,7 +18,6 @@ import { Button } from "@/components/Button";
 import { DealStatusChip, SaveDealButton } from "@/components/DealCard";
 import { CoverImage } from "@/components/CoverImage";
 import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
-import { GlassChip } from "@/components/GlassChip";
 import { GlassIconButton } from "@/components/GlassIconButton";
 import { PERK_CARD_WIDTH, PerkCard } from "@/components/PerkCard";
 import { useKeyboardScroll } from "@/components/KeyboardForm";
@@ -420,9 +419,6 @@ function HeroEventCard({
             </Text>
           </View>
         ) : null}
-        <View style={styles.heroTopLeft}>
-          <GlassChip uppercase label="Event" />
-        </View>
       </CoverImage>
       <View style={styles.heroFooter}>
         <Text style={styles.heroBrand} numberOfLines={1}>
@@ -538,12 +534,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.onPrimaryContainer,
     textAlign: "center",
-  },
-  heroTopLeft: {
-    position: "absolute",
-    top: spacing.sm,
-    left: spacing.sm,
-    zIndex: 2,
   },
   heroFooterTop: {
     flexDirection: "row",

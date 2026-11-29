@@ -24,6 +24,7 @@ import {
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
 import { useKeyboardScroll } from "@/components/KeyboardForm";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { StudentIdCard } from "@/components/StudentIdCard";
@@ -133,6 +134,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
 
   return (
     <Animated.View style={[styles.screen, { overflow: "hidden" }, tabInset]}>
+    <GlassBackdrop topOffset={insets.top} />
     <View style={[styles.statusCover, { height: insets.top }]} />
     <ScrollView
       ref={scrollRef}
@@ -397,12 +399,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   statusCover: {
-    backgroundColor: colors.background,
+    backgroundColor: GLOW_TOP_SOLID,
     zIndex: 1,
   },
   root: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   content: {
     paddingHorizontal: spacing.lg,

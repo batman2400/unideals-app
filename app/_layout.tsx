@@ -11,6 +11,7 @@ import {
 } from "react-native-safe-area-context";
 
 import { AppDialogHost } from "@/components/AppDialogHost";
+import { GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
 import { AppUpdateGate, useSplashReleased } from "@/components/AppUpdateGate";
 import { ConfigMissingScreen } from "@/components/ConfigMissingScreen";
 import { SearchMorph } from "@/components/SearchMorph";
@@ -49,6 +50,15 @@ function NavigationGuard() {
     headerTintColor: colors.primary,
     headerStyle: { backgroundColor: colors.background },
     headerShadowVisible: false,
+  };
+
+  const detailHeader = {
+    ...stackHeader,
+    headerStyle: { backgroundColor: GLOW_TOP_SOLID },
+    headerTitleStyle: {
+      fontWeight: "700" as const,
+      color: colors.onBackground,
+    },
   };
 
   useEffect(() => {
@@ -156,23 +166,11 @@ function NavigationGuard() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="perk/[id]"
-          options={{
-            headerShown: true,
-            title: "Perk",
-            headerTintColor: colors.primary,
-            headerStyle: { backgroundColor: colors.background },
-            headerShadowVisible: false,
-          }}
+          options={{ ...detailHeader, title: "Perk" }}
         />
         <Stack.Screen
           name="deal/[id]"
-          options={{
-            headerShown: true,
-            title: "Deal",
-            headerTintColor: colors.primary,
-            headerStyle: { backgroundColor: colors.background },
-            headerShadowVisible: false,
-          }}
+          options={{ ...detailHeader, title: "Deal" }}
         />
         <Stack.Screen
           name="brand/[slug]"
@@ -186,13 +184,7 @@ function NavigationGuard() {
         />
         <Stack.Screen
           name="event/[id]"
-          options={{
-            headerShown: true,
-            title: "Event",
-            headerTintColor: colors.primary,
-            headerStyle: { backgroundColor: colors.background },
-            headerShadowVisible: false,
-          }}
+          options={{ ...detailHeader, title: "Event" }}
         />
         <Stack.Screen
           name="create-event"
