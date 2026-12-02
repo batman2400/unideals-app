@@ -12,6 +12,7 @@ import {
 
 import { Button } from "@/components/Button";
 import { DealCard } from "@/components/DealCard";
+import { EmptyState } from "@/components/EmptyState";
 import { dealPath } from "@/lib/routeParams";
 import { useSavedDealCatalog } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
@@ -81,39 +82,35 @@ export default function SavedDealsScreen() {
           }
           ListEmptyComponent={
             savedError ? (
-              <View style={styles.stateBlock}>
-                <Text style={styles.stateTitle}>Could not load saved deals</Text>
-                <Text style={styles.stateBody}>{savedError}</Text>
-                <Button
-                  label="Retry"
-                  onPress={() => void refreshSaved()}
-                />
-              </View>
+              <EmptyState
+                icon={<Bookmark color={colors.primary} size={28} />}
+                title="Could not load saved deals"
+                body={savedError}
+              >
+                <Button label="Retry" onPress={() => void refreshSaved()} />
+              </EmptyState>
             ) : emptyUnavailable ? (
-              <View style={styles.stateBlock}>
-                <Bookmark color={colors.onSurfaceVariant} size={32} />
-                <Text style={styles.stateTitle}>Saved offers unavailable</Text>
-                <Text style={styles.stateBody}>
-                  Those deals may have ended or been removed. Browse live
-                  offers to save something new.
-                </Text>
+              <EmptyState
+                icon={<Bookmark color={colors.primary} size={28} />}
+                title="Saved offers unavailable"
+                body="Those deals may have ended or been removed. Browse live offers to save something new."
+              >
                 <Button
                   label="Browse deals"
                   onPress={() => router.push("/deals" as Href)}
                 />
-              </View>
+              </EmptyState>
             ) : (
-              <View style={styles.stateBlock}>
-                <Bookmark color={colors.onSurfaceVariant} size={32} />
-                <Text style={styles.stateTitle}>No saved deals yet</Text>
-                <Text style={styles.stateBody}>
-                  Tap the heart on any deal to bookmark it here.
-                </Text>
+              <EmptyState
+                icon={<Bookmark color={colors.primary} size={28} />}
+                title="No saved deals yet"
+                body="Save a deal from the list to keep it here."
+              >
                 <Button
                   label="Browse deals"
                   onPress={() => router.push("/deals" as Href)}
                 />
-              </View>
+              </EmptyState>
             )
           }
         />
@@ -151,20 +148,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl * 2,
-    paddingHorizontal: spacing.lg,
-  },
-  stateTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.onBackground,
-  },
-  stateBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: "center",
-    color: colors.onSurfaceVariant,
-    marginBottom: spacing.sm,
   },
 });

@@ -40,7 +40,7 @@ export function PerkCard({ perk, onPress, variant = "row" }: PerkCardProps) {
           <Text style={styles.provider} numberOfLines={2}>
             {perk.providerName}
           </Text>
-          {perk.category ? (
+          {perk.category && perk.category.trim().toLowerCase() !== "other" ? (
             <Text style={styles.category}>{perk.category}</Text>
           ) : null}
         </View>

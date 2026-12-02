@@ -1,13 +1,13 @@
-import { Image } from "expo-image";
 import { Calendar, Globe, MapPin } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CoverImage } from "@/components/CoverImage";
 import {
   formatEventWhen,
   formatLaunchRelative,
   isComingSoonEvent,
 } from "@/lib/eventTiming";
-import { colors, mediaAspectRatio, radius, spacing } from "@/theme";
+import { colors, radius, spacing } from "@/theme";
 import type { CampusEvent } from "@/types/database";
 
 interface EventCardProps {
@@ -25,24 +25,10 @@ export function EventCard({ event, onPress }: EventCardProps) {
       onPress={() => onPress?.(event)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.imageWrap}>
-        {event.coverImageUrl ? (
-          <Image
-            source={{ uri: event.coverImageUrl }}
-            style={styles.image}
-            contentFit="cover"
-            transition={180}
-          />
-        ) : (
-          <View style={[styles.image, styles.imageFallback]}>
+      <CoverImage uri={event.coverImageUrl}>
+        {!event.coverImageUrl ? (
+          <View style={styles.imageFallback}>
             <Calendar color={colors.primary} size={28} />
-          </View>
-        )}
-        {event.category ? (
-          <View style={styles.categoryBadge}>
-            <Text style={styles.categoryText}>
-              {event.category.replace(/_/g, " ")}
-            </Text>
           </View>
         ) : null}
         {comingSoon ? (
@@ -52,9 +38,14 @@ export function EventCard({ event, onPress }: EventCardProps) {
             </Text>
           </View>
         ) : null}
-      </View>
+      </CoverImage>
 
       <View style={styles.body}>
+        {event.category ? (
+          <Text style={styles.category} numberOfLines={1}>
+            {event.category.replace(/_/g, " ")}
+          </Text>
+        ) : null}
         <Text style={styles.when} numberOfLines={1}>
           {formatEventWhen(event)}
         </Text>
@@ -97,33 +88,10 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.9,
   },
-  imageWrap: {
-    position: "relative",
-  },
-  image: {
-    width: "100%",
-    aspectRatio: mediaAspectRatio,
-    backgroundColor: colors.surfaceContainer,
-  },
   imageFallback: {
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
-  },
-  categoryBadge: {
-    position: "absolute",
-    top: spacing.md,
-    left: spacing.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    backgroundColor: "rgba(252,249,248,0.92)",
-  },
-  categoryText: {
-    fontSize: 10,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-    color: colors.onBackground,
   },
   comingSoonBadge: {
     position: "absolute",
@@ -142,6 +110,13 @@ const styles = StyleSheet.create({
   body: {
     padding: spacing.lg,
     gap: spacing.xs,
+  },
+  category: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.onSurfaceVariant,
   },
   when: {
     fontSize: 11,

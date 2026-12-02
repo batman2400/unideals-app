@@ -6,6 +6,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { dismissKeyboard } from "@/lib/autofillKeyboard";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
@@ -34,7 +35,10 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: isInactive, busy: loading }}
       disabled={isInactive}
-      onPress={onPress}
+      onPress={() => {
+        dismissKeyboard();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.base,
         variantContainer[variant],
@@ -60,6 +64,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TAP_TARGET,
     borderRadius: radius.lg,
     paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -71,7 +76,9 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 15,
+    lineHeight: 20,
     fontWeight: "700",
+    textAlign: "center",
   },
 });
 

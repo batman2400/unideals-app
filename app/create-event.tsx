@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
@@ -96,7 +97,7 @@ export default function CreateEventScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const inFlightRef = useRef(false);
-  const scrollRef = useRef<ComponentRef<typeof KeyboardFormScroll>>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const isDirty = useMemo(
     () =>

@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 import { Image } from "expo-image";
 import { useRouter, type Href } from "expo-router";
 import {
@@ -11,11 +12,9 @@ import {
   Shield,
   ShieldQuestion,
   Store,
-  Trash2,
 } from "lucide-react-native";
-import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -24,22 +23,24 @@ import {
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
 import { useKeyboardScroll } from "@/components/KeyboardForm";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { StudentIdCard } from "@/components/StudentIdCard";
 import { VerificationPanel } from "@/components/VerificationPanel";
 import { useAuth } from "@/context/AuthContext";
-import { useTabBarCollapseScrollHandler } from "@/context/TabBarMotionContext";
-import { deleteOwnAccount } from "@/lib/deleteAccount";
+import { useTabBarScreenInset } from "@/context/TabBarMotionContext";
+import { showDialog } from "@/lib/appDialog";
+import { tabBarListBottomPadding } from "@/lib/tabBar";
 import {
   applicationSubtitle,
   useBrandApplication,
 } from "@/lib/useBrandApplication";
+import { usePartnerBrand } from "@/lib/usePartnerBrand";
 import { formatVerificationExpiry } from "@/lib/studentVerification";
 import { useStudentVerificationRequest } from "@/lib/useVerificationRequest";
-import { floatingTabBarScrollPadding } from "@/lib/tabBar";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
-import { STUDENT_PASS_URI_PREFIX, type UserRole } from "@/types/database";
+import type { UserRole } from "@/types/database";
 
 const ROLE_LABEL: Record<UserRole, string> = {
   student: "Verified Student",
@@ -49,7 +50,7 @@ const ROLE_LABEL: Record<UserRole, string> = {
 
 export interface ProfileScreenProps {
   /**
-   * Optional content rendered after the identity block and before Sign out.
+   * Optional content rendered after the identity block and before Account.
    * When omitted, the student ID card + VerificationPanel are shown.
    * Partner/Admin pass their Open Portal card here instead.
    */
@@ -70,15 +71,18 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const keyboardInset = useKeyboardScroll(scrollRef);
-  const onScroll = useTabBarCollapseScrollHandler();
+  // Settings is a short page. Keep the pill pinned so Sign out can always
+  // scroll clear of it, on a small phone and with the student pass expanded.
+  const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0, true);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [verificationFormOpen, setVerificationFormOpen] = useState(false);
+  const showBecomePartner = role === "student" && !isVerified;
   const brandApplication = useBrandApplication(
-    role === "student" ? user?.id : null,
+    showBecomePartner ? user?.id : null,
   );
+  const partnerBrand = usePartnerBrand(role === "partner" ? user?.id : null);
 
   const isTrusted = isVerified || role === "partner" || role === "admin";
   const fullName =
@@ -94,10 +98,6 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   const { request, error: verificationError, refresh: refreshVerification, isInFlight } =
     useStudentVerificationRequest(user?.id, showVerification);
 
-  const passPayload = useMemo(
-    () => (user ? `${STUDENT_PASS_URI_PREFIX}${user.id}` : ""),
-    [user],
-  );
   const expiresAtLabel = formatVerificationExpiry(verifiedAt);
   const passStatus = isVerified
     ? "verified"
@@ -113,7 +113,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   }, [refreshRole, refreshVerification]);
 
   const handleSignOut = useCallback(() => {
-    Alert.alert("Sign out", "You will need to sign in again to see your deals.", [
+    showDialog("Sign out", "You will need to sign in again to see your deals.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Sign out",
@@ -123,7 +123,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
           void signOut().then((result) => {
             setIsSigningOut(false);
             if (result.error) {
-              Alert.alert("Could not sign out", result.error);
+              showDialog("Could not sign out", result.error);
             }
           });
         },
@@ -131,58 +131,32 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
     ]);
   }, [signOut]);
 
-  const handleDeleteAccount = useCallback(() => {
-    Alert.alert(
-      "Delete account",
-      "This permanently deletes your Uni Deals login, ID photos, related tickets, and push tokens. Sign out stays separate. You cannot undo this.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete account",
-          style: "destructive",
-          onPress: () => {
-            setIsDeletingAccount(true);
-            void deleteOwnAccount()
-              .then(async () => {
-                const result = await signOut();
-                if (result.error) {
-                  console.error("Sign-out after delete:", result.error);
-                }
-              })
-              .catch((error: unknown) => {
-                const message =
-                  error instanceof Error
-                    ? error.message
-                    : "Could not delete your account. Please try again.";
-                Alert.alert("Could not delete account", message);
-              })
-              .finally(() => {
-                setIsDeletingAccount(false);
-              });
-          },
-        },
-      ],
-    );
-  }, [signOut]);
-
   return (
-    <Animated.ScrollView
+    <Animated.View style={[styles.screen, { overflow: "hidden" }, tabInset]}>
+    <GlassBackdrop topOffset={insets.top} />
+    <View style={[styles.statusCover, { height: insets.top }]} />
+    <ScrollView
       ref={scrollRef}
       style={styles.root}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + spacing.lg },
+        { paddingTop: spacing.sm },
         {
           paddingBottom:
             keyboardInset > 0
               ? keyboardInset + spacing.lg
-              : floatingTabBarScrollPadding(insets.bottom),
+              : tabBarListBottomPadding(insets.bottom),
         },
       ]}
     >
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.headerTitle}>
+          Settings
+        </Text>
+      </View>
+
       {showDefaultStudentSections ? (
         <StudentIdCard
           fullName={fullName}
@@ -192,19 +166,56 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
           grade={metadata.grade}
           batch={metadata.batch}
           department={metadata.department}
-          qrPayload={passPayload}
           status={passStatus}
           expiresAtLabel={expiresAtLabel}
           onUnverifiedPress={
             showVerification ? () => setVerificationFormOpen(true) : undefined
           }
         />
+      ) : role === "partner" ? (
+        <View style={styles.identityRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Brand profile"
+            onPress={() => router.push("/partner/brand" as Href)}
+            style={styles.brandLogoButton}
+          >
+            {partnerBrand.logoUrl ? (
+              <Image
+                source={{ uri: partnerBrand.logoUrl }}
+                style={styles.brandLogo}
+                contentFit="contain"
+              />
+            ) : (
+              <View style={[styles.brandLogo, styles.avatarFallback]}>
+                <Text style={styles.avatarInitial}>
+                  {(partnerBrand.brandName || fullName).charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+
+          <View style={styles.identityText}>
+            <Text style={styles.name} numberOfLines={2}>
+              {partnerBrand.brandName?.trim() || fullName}
+            </Text>
+            {isTrusted ? (
+              <View style={[styles.statusPill, styles.statusPillVerified]}>
+                <BadgeCheck color={colors.primary} size={13} />
+                <Text style={styles.statusPillVerifiedText}>
+                  {ROLE_LABEL.partner}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
       ) : (
         <View style={styles.identityRow}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Edit profile"
             onPress={() => router.push("/edit-profile" as Href)}
+            style={styles.avatarButton}
           >
             {avatarUrl ? (
               <Image
@@ -219,6 +230,9 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
                 </Text>
               </View>
             )}
+            <View style={styles.editBadge}>
+              <Pencil color={colors.primary} size={12} />
+            </View>
           </Pressable>
 
           <View style={styles.identityText}>
@@ -286,14 +300,20 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
           {
             key: "edit-profile",
             label: "Edit profile",
-            subtitle:
-              role === "student"
-                ? "Name, photo, and academic details"
-                : "Name and photo",
             icon: <Pencil color={colors.primary} size={18} />,
             onPress: () => router.push("/edit-profile" as Href),
           },
           ...(role === "student"
+            ? [
+                {
+                  key: "saved",
+                  label: "Saved deals",
+                  icon: <Bookmark color={colors.primary} size={18} />,
+                  onPress: () => router.push("/saved" as Href),
+                },
+              ]
+            : []),
+          ...(showBecomePartner
             ? [
                 {
                   key: "become-partner",
@@ -318,13 +338,6 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
                 },
               ]
             : []),
-          {
-            key: "saved",
-            label: "Saved Deals",
-            subtitle: "Offers you’ve bookmarked",
-            icon: <Bookmark color={colors.primary} size={18} />,
-            onPress: () => router.push("/saved" as Href),
-          },
         ]}
       />
 
@@ -334,28 +347,24 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
           {
             key: "help",
             label: "Help",
-            subtitle: "FAQs and how to get in touch",
             icon: <CircleHelp color={colors.primary} size={18} />,
             onPress: () => router.push("/help" as Href),
           },
           {
             key: "contact",
             label: "Contact",
-            subtitle: "Send a message to the Uni Deals team",
             icon: <Mail color={colors.primary} size={18} />,
             onPress: () => router.push("/contact" as Href),
           },
           {
             key: "terms",
             label: "Terms of Service",
-            subtitle: "Rules for using Uni Deals",
             icon: <FileText color={colors.primary} size={18} />,
             onPress: () => router.push("/terms" as Href),
           },
           {
             key: "privacy",
             label: "Privacy Policy",
-            subtitle: "How we handle your data",
             icon: <Shield color={colors.primary} size={18} />,
             onPress: () => router.push("/privacy" as Href),
           },
@@ -364,12 +373,13 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
 
       <Pressable
         accessibilityRole="button"
-        disabled={isSigningOut || isDeletingAccount}
+        accessibilityLabel="Sign out"
+        disabled={isSigningOut}
         onPress={handleSignOut}
         style={({ pressed }) => [
           styles.signOut,
-          pressed && styles.signOutPressed,
-          (isSigningOut || isDeletingAccount) && styles.signOutDisabled,
+          pressed && !isSigningOut && styles.signOutPressed,
+          isSigningOut && styles.signOutDisabled,
         ]}
       >
         <LogOut color={colors.error} size={18} />
@@ -377,39 +387,70 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
           {isSigningOut ? "Signing out…" : "Sign out"}
         </Text>
       </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        disabled={isDeletingAccount || isSigningOut}
-        onPress={handleDeleteAccount}
-        style={({ pressed }) => [
-          styles.deleteAccount,
-          pressed && styles.signOutPressed,
-          (isDeletingAccount || isSigningOut) && styles.signOutDisabled,
-        ]}
-      >
-        <Trash2 color={colors.onErrorContainer} size={18} />
-        <Text style={styles.deleteAccountLabel}>
-          {isDeletingAccount ? "Deleting…" : "Delete account"}
-        </Text>
-      </Pressable>
-    </Animated.ScrollView>
+    </ScrollView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  screen: {
     flex: 1,
     backgroundColor: colors.background,
   },
+  statusCover: {
+    backgroundColor: GLOW_TOP_SOLID,
+    zIndex: 1,
+  },
+  root: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.xl,
+    gap: spacing.lg,
+  },
+  header: {
+    minHeight: MIN_TAP_TARGET,
+    justifyContent: "center",
+  },
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+    color: colors.onBackground,
   },
   identityRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.lg,
+  },
+  avatarButton: {
+    width: 64,
+    height: 64,
+  },
+  brandLogoButton: {
+    width: 76,
+    height: 76,
+  },
+  brandLogo: {
+    width: 76,
+    height: 76,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  editBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
   },
   avatar: {
     width: 64,
@@ -494,39 +535,26 @@ const styles = StyleSheet.create({
     color: colors.onErrorContainer,
   },
   signOut: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
     minHeight: MIN_TAP_TARGET,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.errorContainer,
+    marginTop: spacing.sm,
+    borderRadius: radius.xl,
     backgroundColor: colors.surfaceContainerLowest,
-  },
-  deleteAccount: {
+    borderWidth: 1,
+    borderColor: colors.surfaceVariant,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-    minHeight: MIN_TAP_TARGET,
-    borderRadius: radius.lg,
-    backgroundColor: colors.errorContainer,
   },
   signOutPressed: {
-    opacity: 0.85,
+    backgroundColor: colors.surfaceContainerLow,
   },
   signOutDisabled: {
     opacity: 0.6,
   },
   signOutLabel: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: colors.error,
-  },
-  deleteAccountLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.onErrorContainer,
   },
 });

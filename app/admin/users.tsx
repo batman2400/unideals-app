@@ -11,7 +11,6 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -21,7 +20,10 @@ import {
   View,
 } from "react-native";
 
+import { showDialog } from "@/lib/appDialog";
+
 import { Button } from "@/components/Button";
+import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
 import {
   requestKeyboardScroll,
   useKeyboardScroll,
@@ -237,12 +239,12 @@ export default function AdminUsersScreen() {
 
   const submitPromote = () => {
     if (!promoteEmail.trim() || !promoteBrandId) {
-      Alert.alert("Missing details", "Enter an email and select a brand.");
+      showDialog("Missing details", "Enter an email and select a brand.");
       return;
     }
     const brandName =
       brands.find((b) => b.id === promoteBrandId)?.name ?? "the selected brand";
-    Alert.alert(
+    showDialog(
       "Promote to partner?",
       `Grant partner access for ${brandName} to ${promoteEmail.trim()}?`,
       [
@@ -311,7 +313,10 @@ export default function AdminUsersScreen() {
                   value={promoteEmail}
                   onChangeText={setPromoteEmail}
                   autoCapitalize="none"
+                  autoComplete="email"
                   keyboardType="email-address"
+                  textContentType="emailAddress"
+                  importantForAutofill="yes"
                   placeholder="User email address"
                 />
                 <Select
@@ -341,12 +346,22 @@ export default function AdminUsersScreen() {
               <Search color={colors.onSurfaceVariant} size={18} />
               <TextInput
                 value={inputValue}
-                onChangeText={setInputValue}
+                onChangeText={(text) => {
+                  noteAutofillChange(
+                    inputValue,
+                    text,
+                    text.includes("@") ? "email" : null,
+                  );
+                  setInputValue(text);
+                }}
                 placeholder="Search by email or brand..."
                 placeholderTextColor={colors.inverseOnSurface}
                 style={styles.searchInput}
                 autoCapitalize="none"
                 autoCorrect={false}
+                returnKeyType="search"
+                blurOnSubmit
+                onSubmitEditing={dismissKeyboard}
                 onFocus={requestKeyboardScroll}
               />
             </View>
@@ -374,7 +389,7 @@ export default function AdminUsersScreen() {
             acting={actingUserId === item.userId}
             onPromote={() => openPromote(item.email)}
             onDemote={() => {
-              Alert.alert(
+              showDialog(
                 "Demote to student?",
                 `Demote ${item.email} back to student? Their partner profile will be removed.`,
                 [

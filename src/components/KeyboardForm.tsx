@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 /**
  * Keeps the focused field above the keyboard.
  *
@@ -162,21 +163,29 @@ type KeyboardFormScrollProps = ScrollViewProps & {
   children?: ReactNode;
 };
 
-export const KeyboardFormScroll = forwardRef<ScrollViewRef, KeyboardFormScrollProps>(
+export const KeyboardFormScroll = forwardRef<
+  ScrollViewInstance,
+  KeyboardFormScrollProps
+>(
   function KeyboardFormScroll(
     { style, contentContainerStyle, children, ...rest },
     ref,
   ) {
-    const innerRef = useRef<ScrollViewRef>(null);
+    const innerRef = useRef<ScrollViewInstance>(null);
     const keyboardInset = useKeyboardScroll(innerRef);
 
-    useImperativeHandle(ref, () => innerRef.current as ScrollViewRef);
+    useImperativeHandle(ref, () => innerRef.current as ScrollViewInstance);
 
     return (
       <ScrollView
         ref={innerRef}
         {...rest}
         style={[styles.fill, style]}
+        // Lets the iOS native header (translucent on iOS 26) inset the first
+        // field so the status bar / header never covers the top of the form.
+        contentInsetAdjustmentBehavior={
+          rest.contentInsetAdjustmentBehavior ?? "automatic"
+        }
         keyboardShouldPersistTaps={rest.keyboardShouldPersistTaps ?? "handled"}
         keyboardDismissMode={rest.keyboardDismissMode ?? "on-drag"}
         contentContainerStyle={withKeyboardPadding(contentContainerStyle, keyboardInset)}

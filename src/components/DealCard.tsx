@@ -1,15 +1,16 @@
-import { Image } from "expo-image";
-import { Clock, Heart, MapPin, Store, Tag } from "lucide-react-native";
+import { Clock, Heart, Store, Tag } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CoverImage } from "@/components/CoverImage";
+import { GlassChip } from "@/components/GlassChip";
+import { GlassSurface } from "@/components/GlassSurface";
 import {
-  formatDealVisibleSchedule,
   formatLaunchRelative,
   isComingSoonDeal,
   isExpiredDeal,
 } from "@/lib/eventTiming";
-import { isRedundantDealCopy } from "@/lib/dealForm";
-import { MIN_TAP_TARGET, colors, mediaAspectRatio, radius, spacing } from "@/theme";
+import { compactOfferTagline, dealTagline, formatDiscountLabel } from "@/lib/dealForm";
+import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 import type { Deal } from "@/types/database";
 
 interface DealCardProps {
@@ -38,7 +39,7 @@ export function SaveDealButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={saved ? "Remove from saved" : "Save deal"}
-      hitSlop={8}
+      hitSlop={isOverlay ? 8 : 6}
       disabled={disabled}
       onPress={(event) => {
         event.stopPropagation?.();
@@ -46,11 +47,19 @@ export function SaveDealButton({
       }}
       style={({ pressed }) => [
         styles.saveBtn,
-        isOverlay ? styles.saveBtnOverlay : saved ? styles.saveBtnSaved : styles.saveBtnIdle,
+        isOverlay ? styles.saveBtnOverlaySize : styles.saveBtnCardSize,
+        !isOverlay && (saved ? styles.saveBtnSaved : styles.saveBtnIdle),
         pressed && styles.saveBtnPressed,
         disabled && styles.saveBtnDisabled,
       ]}
     >
+      {isOverlay ? (
+        <GlassSurface
+          variant="dark"
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       <Heart
         size={16}
         color={iconColor}
@@ -61,6 +70,69 @@ export function SaveDealButton({
   );
 }
 
+export function DealStatusChip({
+  deal,
+  comingSoon = false,
+  overlay = false,
+}: {
+  deal: Deal;
+  comingSoon?: boolean;
+  /** Glass chip for sitting on top of a cover photo. */
+  overlay?: boolean;
+}) {
+  const expired = isExpiredDeal(deal);
+  const soon = !expired && (comingSoon || isComingSoonDeal(deal));
+  const isInStore = deal.type === "In-Store";
+
+  if (overlay) {
+    const Icon = expired || soon ? Clock : isInStore ? Store : Tag;
+    const label = expired ? "Ended" : soon ? "Coming soon" : deal.type;
+    return (
+      <GlassChip label={label} icon={<Icon color={colors.white} size={12} />} />
+    );
+  }
+
+  if (expired) {
+    return (
+      <View style={[styles.badge, styles.badgeEnded]}>
+        <Clock color={colors.onSurface} size={12} />
+        <Text style={[styles.badgeText, styles.badgeTextEnded]}>Ended</Text>
+      </View>
+    );
+  }
+
+  if (soon) {
+    return (
+      <View style={[styles.badge, styles.badgeComingSoon]}>
+        <Clock color={colors.white} size={12} />
+        <Text style={[styles.badgeText, styles.badgeTextComingSoon]}>
+          Coming soon
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={[styles.badge, isInStore ? styles.badgeInStore : styles.badgeOnline]}
+    >
+      {isInStore ? (
+        <Store color={colors.onSurface} size={12} />
+      ) : (
+        <Tag color={colors.onPrimaryContainer} size={12} />
+      )}
+      <Text
+        style={[
+          styles.badgeText,
+          isInStore ? styles.badgeTextInStore : styles.badgeTextOnline,
+        ]}
+      >
+        {deal.type}
+      </Text>
+    </View>
+  );
+}
+
 export function DealCard({
   deal,
   onPress,
@@ -68,108 +140,54 @@ export function DealCard({
   saveDisabled = false,
   onToggleSave,
 }: DealCardProps) {
-  const isInStore = deal.type === "In-Store";
   const expired = isExpiredDeal(deal);
   const comingSoon = !expired && isComingSoonDeal(deal);
   const launchLabel = comingSoon
     ? formatLaunchRelative(deal.startTime) || "Coming soon"
     : null;
-  const scheduleLabel =
-    !comingSoon && !expired ? formatDealVisibleSchedule(deal) : null;
+  const offer = formatDiscountLabel(deal.discount);
+  const terms = compactOfferTagline(deal);
+  // Always three single-line slots: brand, offer, tagline.
+  const tagline = launchLabel ?? (terms || dealTagline(deal));
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${deal.discount} at ${deal.brand}`}
+      accessibilityLabel={`${offer} at ${deal.brand}`}
       onPress={() => onPress?.(deal)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.imageWrap}>
-        {deal.imageUrl ? (
-          <Image
-            source={{ uri: deal.imageUrl }}
-            style={styles.image}
-            contentFit="cover"
-            transition={180}
-          />
-        ) : (
-          <View style={[styles.image, styles.imageFallback]}>
+      <CoverImage uri={deal.imageUrl}>
+        {!deal.imageUrl ? (
+          <View style={styles.imageFallback}>
             <Tag color={colors.primary} size={28} />
           </View>
-        )}
+        ) : null}
+      </CoverImage>
 
-        {expired ? (
-          <View style={[styles.badge, styles.badgeEnded]}>
-            <Clock color={colors.onSurface} size={12} />
-            <Text style={[styles.badgeText, styles.badgeTextEnded]}>Ended</Text>
-          </View>
-        ) : comingSoon ? (
-          <View style={[styles.badge, styles.badgeComingSoon]}>
-            <Clock color={colors.white} size={12} />
-            <Text style={[styles.badgeText, styles.badgeTextComingSoon]}>
-              Coming Soon
-            </Text>
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.badge,
-              isInStore ? styles.badgeInStore : styles.badgeOnline,
-            ]}
-          >
-            {isInStore ? (
-              <Store color={colors.onErrorContainer} size={12} />
-            ) : (
-              <Tag color={colors.onPrimaryContainer} size={12} />
-            )}
-            <Text
-              style={[
-                styles.badgeText,
-                isInStore ? styles.badgeTextInStore : styles.badgeTextOnline,
-              ]}
-            >
-              {deal.type}
-            </Text>
-          </View>
-        )}
-
-        {onToggleSave ? (
-          <View style={styles.saveWrap}>
+      <View style={styles.body}>
+        <View style={styles.footerTop}>
+          <DealStatusChip deal={deal} />
+          {onToggleSave ? (
             <SaveDealButton
               saved={saved}
               disabled={saveDisabled}
               onPress={() => void onToggleSave(deal.id)}
             />
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.body}>
+          ) : null}
+        </View>
         <Text style={styles.brand} numberOfLines={1}>
           {deal.brand}
         </Text>
-        <Text style={styles.title} numberOfLines={2}>
-          {deal.title}
+        <Text style={styles.discount} numberOfLines={1}>
+          {offer}
         </Text>
-        <Text style={styles.discount}>{deal.discount}</Text>
-        {isInStore && (deal.locationName || deal.locationAddress) ? (
-          <View style={styles.locationRow}>
-            <MapPin color={colors.onSurfaceVariant} size={13} />
-            <Text style={styles.locationText} numberOfLines={1}>
-              {deal.locationName ?? deal.locationAddress}
-            </Text>
-          </View>
-        ) : null}
-        {launchLabel ? (
-          <Text style={styles.launchLabel}>{launchLabel}</Text>
-        ) : scheduleLabel ? (
-          <Text style={styles.scheduleLabel}>{scheduleLabel}</Text>
-        ) : null}
-        {!isRedundantDealCopy(deal.description, deal.title, deal.discount) ? (
-          <Text style={styles.description} numberOfLines={2}>
-            {deal.description}
-          </Text>
-        ) : null}
+        <Text
+          style={[styles.tagline, launchLabel ? styles.launchLabel : null]}
+          numberOfLines={1}
+        >
+          {tagline}
+        </Text>
       </View>
     </Pressable>
   );
@@ -186,30 +204,30 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.9,
   },
-  imageWrap: {
-    position: "relative",
-  },
-  saveWrap: {
-    position: "absolute",
-    top: spacing.md,
-    right: spacing.md,
-    zIndex: 2,
+  footerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
   },
   saveBtn: {
-    width: MIN_TAP_TARGET,
-    height: MIN_TAP_TARGET,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
   },
+  saveBtnCardSize: {
+    width: 32,
+    height: 32,
+  },
+  saveBtnOverlaySize: {
+    width: MIN_TAP_TARGET,
+    height: MIN_TAP_TARGET,
+  },
   saveBtnIdle: {
-    backgroundColor: "rgba(255,255,255,0.92)",
+    backgroundColor: colors.surfaceContainer,
   },
   saveBtnSaved: {
     backgroundColor: colors.primary,
-  },
-  saveBtnOverlay: {
-    backgroundColor: "rgba(0,0,0,0.45)",
   },
   saveBtnPressed: {
     opacity: 0.85,
@@ -217,28 +235,22 @@ const styles = StyleSheet.create({
   saveBtnDisabled: {
     opacity: 0.5,
   },
-  image: {
-    width: "100%",
-    aspectRatio: mediaAspectRatio,
-    backgroundColor: colors.surfaceContainer,
-  },
   imageFallback: {
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },
   badge: {
-    position: "absolute",
-    top: spacing.md,
-    left: spacing.md,
     flexDirection: "row",
     alignItems: "center",
+    alignSelf: "flex-start",
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
   },
   badgeInStore: {
-    backgroundColor: colors.errorContainer,
+    backgroundColor: colors.surfaceContainerHigh,
   },
   badgeOnline: {
     backgroundColor: colors.primaryContainer,
@@ -254,7 +266,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   badgeTextInStore: {
-    color: colors.onErrorContainer,
+    color: colors.onSurface,
   },
   badgeTextOnline: {
     color: colors.onPrimaryContainer,
@@ -266,52 +278,34 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   body: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
     gap: spacing.xs,
   },
   brand: {
     fontSize: 11,
+    lineHeight: 14,
     fontWeight: "700",
     letterSpacing: 0.6,
     textTransform: "uppercase",
     color: colors.onSurfaceVariant,
   },
-  title: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.onBackground,
-  },
   discount: {
     fontSize: 20,
+    lineHeight: 24,
     fontWeight: "800",
     letterSpacing: -0.4,
     color: colors.primary,
   },
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  locationText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: "600",
+  tagline: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
     color: colors.onSurfaceVariant,
   },
   launchLabel: {
-    fontSize: 12,
     fontWeight: "700",
     color: colors.info,
-  },
-  scheduleLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "600",
-    color: colors.onSurfaceVariant,
-  },
-  description: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.onSurfaceVariant,
   },
 });

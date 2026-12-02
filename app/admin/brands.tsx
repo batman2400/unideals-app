@@ -3,7 +3,6 @@ import { Building2, Pencil, Plus, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -12,6 +11,8 @@ import {
   Text,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -160,7 +161,7 @@ export default function AdminBrandsScreen() {
 
   const onSave = () => {
     if (!canSave) {
-      Alert.alert("Missing name", "Brand name is required.");
+      showDialog("Missing name", "Brand name is required.");
       return;
     }
 
@@ -245,7 +246,7 @@ export default function AdminBrandsScreen() {
             brand={item}
             onEdit={() => openEdit(item)}
             onDelete={() => {
-              Alert.alert(
+              showDialog(
                 "Delete brand?",
                 `Delete "${item.name}"? This cannot be undone.`,
                 [

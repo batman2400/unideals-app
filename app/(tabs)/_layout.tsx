@@ -72,7 +72,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="search"
         options={{
-          href: null,
+          // Not `href: null`: since SDK 58 that marks the tab hidden, and the
+          // router redirects away from a hidden tab as soon as it is focused,
+          // so the Search chip did nothing. FloatingTabBar only draws the
+          // four base tabs plus the chip, so this tab never gets a button.
           title: "Search",
         }}
       />

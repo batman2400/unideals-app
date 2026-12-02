@@ -9,7 +9,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Pressable,
   StyleSheet,
@@ -17,7 +16,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { Button } from "@/components/Button";
+import { noteAutofillChange } from "@/lib/autofillKeyboard";
 import { KeyboardFormScroll, requestKeyboardScroll } from "@/components/KeyboardForm";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { REQUEST_TIMEOUT_MS, withTimeout } from "@/lib/withTimeout";
@@ -232,11 +234,16 @@ export default function PartnerScannerScreen() {
             placeholder="UD-A7X9K2"
             placeholderTextColor={colors.inverseOnSurface}
             value={manualCode}
-            onChangeText={(text) => setManualCode(text.toUpperCase())}
+            onChangeText={(text) => {
+              const next = text.toUpperCase();
+              noteAutofillChange(manualCode, next, "code");
+              setManualCode(next);
+            }}
             onFocus={requestKeyboardScroll}
             autoCapitalize="characters"
             autoCorrect={false}
             returnKeyType="done"
+            blurOnSubmit
             onSubmitEditing={() => void validate(manualCode, "manual")}
           />
           <Button
@@ -281,7 +288,7 @@ export default function PartnerScannerScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              Alert.alert(
+              showDialog(
                 "Clear history",
                 "Remove recent redemptions from this list?",
                 [

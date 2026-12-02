@@ -1,6 +1,8 @@
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 
 import { Button } from "@/components/Button";
 import { FormField } from "@/components/FormField";
@@ -429,7 +431,10 @@ function EmailOtpForm({
         label="University email"
         placeholder="you@university.ac.lk"
         autoCapitalize="none"
+        autoComplete="email"
         keyboardType="email-address"
+        textContentType="emailAddress"
+        importantForAutofill="yes"
         value={uniEmail}
         onChangeText={(next) => {
           setUniEmail(next);
@@ -456,6 +461,9 @@ function EmailOtpForm({
             placeholder="123456"
             keyboardType="number-pad"
             maxLength={6}
+            autoComplete="sms-otp"
+            textContentType="oneTimeCode"
+            importantForAutofill="yes"
             value={otpCode}
             onChangeText={setOtpCode}
           />
@@ -678,7 +686,7 @@ function IdPhotoPicker({
     if (preparing) return;
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
+      showDialog(
         "Permission needed",
         "Allow photo library access so you can upload student ID proof.",
       );
@@ -708,7 +716,7 @@ function IdPhotoPicker({
         compressed.fileSize != null &&
         compressed.fileSize > ID_UPLOAD_MAX_BYTES
       ) {
-        Alert.alert(
+        showDialog(
           "Image too large",
           "That photo is still over 5MB after resizing. Please choose another.",
         );
@@ -729,7 +737,7 @@ function IdPhotoPicker({
         fileSize: compressed.fileSize,
       });
     } catch (error) {
-      Alert.alert(
+      showDialog(
         "Couldn't prepare that image",
         error instanceof Error
           ? error.message

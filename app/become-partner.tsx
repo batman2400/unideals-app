@@ -151,7 +151,7 @@ export default function BecomePartnerScreen() {
 
   if (role === "partner") {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, { paddingBottom: insets.bottom + spacing.lg }]}>
         <Text style={styles.title}>You already have a partner account</Text>
         <Text style={styles.body}>
           Brand details are edited from your brand profile. Name and logo
@@ -167,7 +167,7 @@ export default function BecomePartnerScreen() {
 
   if (role === "admin") {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, { paddingBottom: insets.bottom + spacing.lg }]}>
         <Text style={styles.title}>Admins create brands directly</Text>
         <Text style={styles.body}>
           New brands from the brands screen go live immediately. Student
@@ -186,9 +186,12 @@ export default function BecomePartnerScreen() {
   return (
     <KeyboardFormScroll
       style={styles.root}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[
         styles.content,
-        { paddingBottom: insets.bottom + spacing.xxl },
+        // paddingTop keeps the first line clear of the native header even
+        // when iOS does not report a content inset for it.
+        { paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.xxl },
       ]}
     >
       <Text style={styles.lead}>
@@ -267,6 +270,9 @@ export default function BecomePartnerScreen() {
         onChangeText={setContactName}
         placeholder="Who we should talk to"
         autoCapitalize="words"
+        autoComplete="name"
+        textContentType="name"
+        importantForAutofill="yes"
       />
       <FormField
         label="Contact phone"
@@ -274,6 +280,9 @@ export default function BecomePartnerScreen() {
         onChangeText={setContactPhone}
         placeholder="07X XXX XXXX"
         keyboardType="phone-pad"
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+        importantForAutofill="yes"
       />
       <FormField
         label="Website"

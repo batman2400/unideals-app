@@ -1,8 +1,6 @@
-import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
-import { Calendar, Globe, Users } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { Calendar, Clock, Globe, Users } from "lucide-react-native";
 import {
   ActivityIndicator,
   ScrollView,
@@ -13,6 +11,19 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { CoverImage } from "@/components/CoverImage";
+import {
+  DetailBody,
+  DetailCard,
+  DetailHeading,
+  DetailScreen,
+  FactLine,
+  HeroFrame,
+  IconWell,
+  MetaPill,
+} from "@/components/DetailLayout";
+import { GlassChip } from "@/components/GlassChip";
+import { GlassSurface } from "@/components/GlassSurface";
 import { LocationRow } from "@/components/LocationRow";
 import {
   formatEventWhen,
@@ -22,7 +33,10 @@ import {
 import { asHttpUrl } from "@/lib/httpUrl";
 import { asRouteId } from "@/lib/routeParams";
 import { useEvent } from "@/lib/useEvents";
-import { colors, mediaAspectRatio, radius, spacing } from "@/theme";
+import { colors, radius, spacing } from "@/theme";
+
+/** Button height plus the glass bar's inner padding. */
+const REGISTER_BAR_HEIGHT = 52 + spacing.sm * 2;
 
 function audienceLabel(value: string | null): string {
   switch (value) {
@@ -37,6 +51,32 @@ function audienceLabel(value: string | null): string {
   }
 }
 
+function paragraphs(value: string | null | undefined): string[] {
+  return (value ?? "")
+    .split(/\n+/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
+function sameLine(left: string, right: string): boolean {
+  const clean = (value: string) =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s.,;:!?…\-–—]+$/g, "")
+      .replace(/\s+/g, " ");
+  const a = clean(left);
+  const b = clean(right);
+  return a.length > 0 && a === b;
+}
+
+function categoryLabel(value: string): string {
+  return value
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export default function EventDetailScreen() {
   const { id: rawId } = useLocalSearchParams<{ id?: string | string[] }>();
   const id = asRouteId(rawId);
@@ -45,151 +85,159 @@ export default function EventDetailScreen() {
 
   if (isLoading && !event) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
+      <DetailScreen>
+        <View style={styles.centered}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      </DetailScreen>
     );
   }
 
   if (error || !event) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorTitle}>Event unavailable</Text>
-        <Text style={styles.errorBody}>
-          {error ?? "This event could not be found."}
-        </Text>
-        <Button label="Retry" onPress={() => void refresh()} />
-      </View>
+      <DetailScreen>
+        <View style={styles.centered}>
+          <Text style={styles.errorTitle}>Event unavailable</Text>
+          <Text style={styles.errorBody}>
+            {error ?? "This event could not be found."}
+          </Text>
+          <Button label="Retry" onPress={() => void refresh()} />
+        </View>
+      </DetailScreen>
     );
   }
 
   const comingSoon = isComingSoonEvent(event);
   const registrationUrl = asHttpUrl(event.externalRegistrationUrl);
+  const showRegisterBar = !comingSoon && registrationUrl !== null;
+  const barBottom = Math.max(insets.bottom, spacing.md);
+  const about = paragraphs(event.description).filter(
+    (paragraph) => !sameLine(paragraph, event.title),
+  );
+  const orgLine = [event.universityName, event.clubName]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <ScrollView
-        style={styles.root}
+    <DetailScreen>
+      <ScrollView
+        style={styles.scroll}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + spacing.xxl,
-          gap: spacing.lg,
+          paddingTop: spacing.sm,
+          paddingBottom: showRegisterBar
+            ? barBottom + REGISTER_BAR_HEIGHT + spacing.xl
+            : insets.bottom + spacing.xxl,
+          gap: spacing.md,
         }}
+        showsVerticalScrollIndicator={false}
       >
-        {event.coverImageUrl ? (
-          <Image
-            source={{ uri: event.coverImageUrl }}
-            style={styles.cover}
-            contentFit="cover"
-          />
-        ) : (
-          <View style={[styles.cover, styles.coverFallback]}>
-            <Calendar color={colors.primary} size={36} />
-          </View>
-        )}
-
-        <View style={styles.content}>
-          <View style={styles.badgeRow}>
-            {event.category ? (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>
-                  {event.category.replace(/_/g, " ")}
-                </Text>
+        <HeroFrame>
+          <CoverImage uri={event.coverImageUrl}>
+            {!event.coverImageUrl ? (
+              <View style={styles.coverFallback}>
+                <Calendar color={colors.primary} size={36} />
               </View>
             ) : null}
             {comingSoon ? (
-              <View style={[styles.badge, styles.comingSoonBadge]}>
-                <Text style={styles.comingSoonText}>Coming Soon</Text>
+              <View style={styles.heroOverlay} pointerEvents="none">
+                <GlassChip uppercase label="Coming soon" />
+              </View>
+            ) : null}
+          </CoverImage>
+          <View style={styles.heroFooter}>
+            <Text style={styles.when}>{formatEventWhen(event)}</Text>
+            <Text style={styles.title}>{event.title}</Text>
+            {orgLine ? <Text style={styles.orgLine}>{orgLine}</Text> : null}
+            {event.category ? (
+              <View style={styles.pillWrap}>
+                <MetaPill label={categoryLabel(event.category)} />
               </View>
             ) : null}
           </View>
+        </HeroFrame>
 
-          <Text style={styles.title}>{event.title}</Text>
-
-          {(event.universityName || event.clubName) && (
-            <Text style={styles.orgLine}>
-              {[event.universityName, event.clubName].filter(Boolean).join(" · ")}
-            </Text>
-          )}
-
-          <InfoRow
-            icon={<Calendar color={colors.primary} size={18} />}
-            label="When"
-            value={formatEventWhen(event)}
-          />
-          {event.isOnline ? (
-            <InfoRow
-              icon={<Globe color={colors.primary} size={18} />}
-              label="Where"
-              value="Online event"
+        <DetailBody>
+          <DetailCard flush>
+            {event.isOnline ? (
+              <FactLine
+                divided
+                icon={<Globe color={colors.primary} size={18} />}
+                label="Where"
+                value="Online event"
+              />
+            ) : (
+              <LocationRow
+                embedded
+                divided
+                label="Where"
+                name={event.locationName}
+                address={event.locationAddress}
+              />
+            )}
+            <FactLine
+              icon={<Users color={colors.primary} size={18} />}
+              label="Who can attend"
+              value={audienceLabel(event.targetAudience)}
             />
-          ) : (
-            <LocationRow
-              label="Where"
-              name={event.locationName}
-              address={event.locationAddress}
-            />
-          )}
-          <InfoRow
-            icon={<Users color={colors.primary} size={18} />}
-            label="Who can attend"
-            value={audienceLabel(event.targetAudience)}
-          />
+          </DetailCard>
 
-          {event.description ? (
-            <View style={styles.about}>
-              <Text style={styles.aboutTitle}>About</Text>
-              <Text style={styles.aboutBody}>{event.description}</Text>
-            </View>
+          {about.length > 0 ? (
+            <DetailCard>
+              <DetailHeading>About</DetailHeading>
+              {about.map((paragraph, index) => (
+                <Text key={`${index}-${paragraph}`} style={styles.aboutBody}>
+                  {paragraph}
+                </Text>
+              ))}
+            </DetailCard>
           ) : null}
 
           {comingSoon ? (
-            <View style={styles.lockedCard}>
-              <Text style={styles.lockedTitle}>Registration unlocks at go-live</Text>
-              <Text style={styles.lockedBody}>
-                This listing opens {formatLaunchDate(event.publishAt)}.
-              </Text>
-            </View>
-          ) : registrationUrl ? (
-            <Button
-              label="Register Now"
-              onPress={() => void Linking.openURL(registrationUrl)}
-            />
-          ) : (
-            <View style={styles.lockedCard}>
-              <Text style={styles.lockedTitle}>No registration link</Text>
-              <Text style={styles.lockedBody}>
+            <DetailCard tint="mint">
+              <View style={styles.notice}>
+                <IconWell tone="plain">
+                  <Clock color={colors.onPrimaryContainer} size={18} />
+                </IconWell>
+                <View style={styles.noticeCopy}>
+                  <Text style={styles.noticeTitleMint}>
+                    Registration unlocks at go-live
+                  </Text>
+                  <Text style={styles.noticeBody}>
+                    This listing opens {formatLaunchDate(event.publishAt)}.
+                  </Text>
+                </View>
+              </View>
+            </DetailCard>
+          ) : registrationUrl ? null : (
+            <DetailCard tint="muted">
+              <Text style={styles.noticeTitle}>No registration link</Text>
+              <Text style={styles.noticeBodyMuted}>
                 Check back later or follow the organizer for details.
               </Text>
-            </View>
+            </DetailCard>
           )}
-        </View>
-    </ScrollView>
-  );
-}
+        </DetailBody>
+      </ScrollView>
 
-function InfoRow({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <View style={styles.infoRow}>
-      {icon}
-      <View style={styles.infoCopy}>
-        <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue}>{value}</Text>
-      </View>
-    </View>
+      {showRegisterBar && registrationUrl ? (
+        <GlassSurface
+          variant="bar"
+          radius={radius.xl}
+          style={[styles.registerBar, { bottom: barBottom }]}
+        >
+          <Button
+            label="Register Now"
+            onPress={() => void Linking.openURL(registrationUrl)}
+          />
+        </GlassSurface>
+      ) : null}
+    </DetailScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  scroll: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   centered: {
     flex: 1,
@@ -197,48 +245,37 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: spacing.md,
     paddingHorizontal: spacing.xl,
-    backgroundColor: colors.background,
-  },
-  cover: {
-    width: "100%",
-    aspectRatio: mediaAspectRatio,
-    backgroundColor: colors.surfaceContainer,
   },
   coverFallback: {
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.primaryContainer,
   },
-  content: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  badgeRow: {
+  heroOverlay: {
+    position: "absolute",
+    top: spacing.md,
+    left: spacing.md,
+    right: spacing.md,
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  badge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceContainer,
+  heroFooter: {
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    backgroundColor: colors.surfaceContainerLowest,
   },
-  badgeText: {
-    fontSize: 11,
+  when: {
+    fontSize: 13,
     fontWeight: "700",
-    textTransform: "uppercase",
-    color: colors.onSurfaceVariant,
-  },
-  comingSoonBadge: {
-    backgroundColor: colors.info,
-  },
-  comingSoonText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.white,
+    color: colors.primary,
   },
   title: {
-    fontSize: 26,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: "800",
     letterSpacing: -0.6,
     color: colors.onBackground,
@@ -248,64 +285,54 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.onSurfaceVariant,
   },
-  infoRow: {
+  pillWrap: {
+    marginTop: spacing.xs,
+  },
+  aboutBody: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.onSurfaceVariant,
+  },
+  notice: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainerLowest,
-    borderWidth: 1,
-    borderColor: colors.surfaceVariant,
   },
-  infoCopy: {
+  noticeCopy: {
     flex: 1,
     gap: 2,
   },
-  infoLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.onSurfaceVariant,
-  },
-  infoValue: {
+  noticeTitle: {
     fontSize: 15,
-    fontWeight: "600",
-    color: colors.onBackground,
-  },
-  about: {
-    gap: spacing.sm,
-  },
-  aboutTitle: {
-    fontSize: 16,
     fontWeight: "800",
+    letterSpacing: -0.2,
     color: colors.onBackground,
   },
-  aboutBody: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.onSurfaceVariant,
+  noticeTitleMint: {
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+    color: colors.onPrimaryContainer,
   },
-  lockedCard: {
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainer,
-    gap: spacing.xs,
+  noticeBody: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.onPrimaryContainer,
   },
-  lockedTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.onBackground,
-  },
-  lockedBody: {
+  noticeBodyMuted: {
     fontSize: 13,
     lineHeight: 18,
     color: colors.onSurfaceVariant,
   },
+  registerBar: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    padding: spacing.sm,
+  },
   errorTitle: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: "800",
     color: colors.onBackground,
   },
   errorBody: {

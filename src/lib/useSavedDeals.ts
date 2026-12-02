@@ -3,7 +3,7 @@
  * Port of the web app's `useSavedDealIds` in `src/lib/useDeals.js`.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { showDialog } from "@/lib/appDialog";
 
 import { useAuth } from "@/context/AuthContext";
 import { supabase, toErrorMessage } from "@/lib/supabase";
@@ -86,7 +86,7 @@ export function useSavedDeals(): UseSavedDealsResult {
   const toggleSave = useCallback(
     async (dealId: number): Promise<void> => {
       if (!user) {
-        Alert.alert("Sign in required", "Sign in to save deals.");
+        showDialog("Sign in required", "Sign in to save deals.");
         return;
       }
       if (pendingRef.current.has(dealId)) return;
@@ -132,7 +132,7 @@ export function useSavedDeals(): UseSavedDealsResult {
             }
             return next;
           });
-          Alert.alert(
+          showDialog(
             "Could not update saved deals",
             toErrorMessage(caught, "Please try again."),
           );

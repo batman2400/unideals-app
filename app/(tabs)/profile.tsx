@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAuth } from "@/context/AuthContext";
 import { ProfileScreen } from "@/screens/ProfileScreen";
-import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { colors, radius, spacing } from "@/theme";
 
 export default function ProfileTabScreen() {
   const { role } = useAuth();
@@ -15,7 +15,7 @@ export default function ProfileTabScreen() {
     role === "partner" ? (
       <PortalCard
         title="Open Partner Portal"
-        description="Manage your deals, scan student tickets, and view analytics."
+        description="Deals, tickets, and analytics."
         icon={<LayoutDashboard color={colors.onPrimary} size={28} />}
         onPress={() => router.push("/partner/dashboard" as Href)}
       />
@@ -64,8 +64,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    minHeight: MIN_TAP_TARGET * 2,
-    padding: spacing.xl,
+    minHeight: 72,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.xl,
     backgroundColor: colors.primary,
   },

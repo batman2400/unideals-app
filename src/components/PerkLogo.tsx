@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { PACK_MARKS } from "@/components/perkBrandMarks";
+import { PERK_LOGO_IMAGES } from "@/components/perkLogoImages";
 import { colors, radius } from "@/theme";
 
 const MARKS: Record<string, { fill: string; d: string }> = {
@@ -55,11 +56,16 @@ interface PerkLogoProps {
 
 export function PerkLogo({ providerName, logoUrl, size = 40 }: PerkLogoProps) {
   const remote = rasterLogo(logoUrl);
+  const local = (PERK_LOGO_IMAGES as Record<string, number>)[providerName];
   const mark = MARKS[providerName] ?? PACK_MARKS[providerName];
   const box = { width: size, height: size, borderRadius: radius.md };
 
   if (remote) {
     return <Image source={{ uri: remote }} style={[styles.box, box]} contentFit="contain" />;
+  }
+
+  if (local) {
+    return <Image source={local} style={[styles.box, box]} contentFit="contain" />;
   }
 
   if (!mark) {

@@ -1,4 +1,7 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { IconWell } from "@/components/DetailLayout";
+import { showDialog } from "@/lib/appDialog";
 import { ChevronRight, MapPin } from "lucide-react-native";
 
 import { formatPlace, openInMaps } from "@/lib/maps";
@@ -10,6 +13,10 @@ interface LocationRowProps {
   address?: string | null;
   /** Shown (non-tappable) when there is no name or address. */
   emptyText?: string;
+  /** Drop the card chrome so this row can sit inside another card. */
+  embedded?: boolean;
+  /** Hairline under the row. Only applies when `embedded`. */
+  divided?: boolean;
 }
 
 /**
@@ -21,14 +28,20 @@ export function LocationRow({
   name,
   address,
   emptyText = "Location TBA",
+  embedded = false,
+  divided = false,
 }: LocationRowProps) {
   const cleanName = name?.trim() || null;
   const cleanAddress = address?.trim() || null;
   const hasPlace = Boolean(cleanName || cleanAddress);
+  const frameStyle = embedded ? styles.embedded : styles.row;
+  const border = embedded && divided ? styles.divided : null;
 
   const content = (
     <>
-      <MapPin color={colors.primary} size={18} />
+      <IconWell>
+        <MapPin color={colors.primary} size={18} />
+      </IconWell>
       <View style={styles.copy}>
         <Text style={styles.label}>{label}</Text>
         <Text style={styles.value}>
@@ -46,7 +59,7 @@ export function LocationRow({
   );
 
   if (!hasPlace) {
-    return <View style={styles.row}>{content}</View>;
+    return <View style={[frameStyle, border]}>{content}</View>;
   }
 
   return (
@@ -57,7 +70,7 @@ export function LocationRow({
         void openInMaps({ name: cleanName, address: cleanAddress }).then(
           (opened) => {
             if (!opened) {
-              Alert.alert(
+              showDialog(
                 "Could not open Maps",
                 "No maps app is available on this device.",
               );
@@ -65,7 +78,7 @@ export function LocationRow({
           },
         );
       }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [frameStyle, border, pressed && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -79,10 +92,22 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: MIN_TAP_TARGET,
     padding: spacing.lg,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: colors.surfaceContainerLowest,
     borderWidth: 1,
     borderColor: colors.surfaceVariant,
+  },
+  embedded: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: MIN_TAP_TARGET,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  divided: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.surfaceVariant,
   },
   pressed: {
     opacity: 0.85,

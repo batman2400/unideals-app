@@ -3,7 +3,6 @@ import { Check, Pause, Play, Search, Trash2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -13,11 +12,14 @@ import {
   View,
 } from "react-native";
 
+import { showDialog } from "@/lib/appDialog";
+
 import {
   requestKeyboardScroll,
   useKeyboardScroll,
   withKeyboardPadding,
 } from "@/components/KeyboardForm";
+import { dismissKeyboard } from "@/lib/autofillKeyboard";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import {
   useAdminDeals,
@@ -294,6 +296,9 @@ export function AdminDealsView({
                 style={styles.searchInput}
                 autoCapitalize="none"
                 autoCorrect={false}
+                returnKeyType="search"
+                blurOnSubmit
+                onSubmitEditing={dismissKeyboard}
                 onFocus={requestKeyboardScroll}
               />
             </View>
@@ -333,7 +338,7 @@ export function AdminDealsView({
               void setDealStatus(item.id, "approved");
             }}
             onDelete={() => {
-              Alert.alert(
+              showDialog(
                 "Delete deal?",
                 "Are you sure you want to delete this deal permanently?",
                 [

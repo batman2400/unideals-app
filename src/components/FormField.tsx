@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { requestKeyboardScroll } from "@/components/KeyboardForm";
+import { inferAutofillKind, noteAutofillChange } from "@/lib/autofillKeyboard";
 
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 
@@ -16,15 +17,32 @@ export function FormField({
   error,
   style,
   onFocus,
+  onChangeText,
+  value,
   ...inputProps
 }: FormFieldProps) {
+  const kind = inputProps.multiline
+    ? null
+    : inferAutofillKind({
+        secureTextEntry: inputProps.secureTextEntry,
+        autoComplete: inputProps.autoComplete,
+        textContentType: inputProps.textContentType,
+        keyboardType: inputProps.keyboardType,
+        maxLength: inputProps.maxLength,
+      });
+
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         placeholderTextColor={colors.inverseOnSurface}
         style={[styles.input, inputProps.multiline && styles.multiline, style]}
+        value={value}
         {...inputProps}
+        onChangeText={(text) => {
+          noteAutofillChange(String(value ?? ""), text, kind, inputProps.maxLength);
+          onChangeText?.(text);
+        }}
         onFocus={(event) => {
           onFocus?.(event);
           requestKeyboardScroll();

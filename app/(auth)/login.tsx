@@ -1,5 +1,6 @@
+import type { TextInputInstance } from "react-native";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   Platform,
@@ -8,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputProps,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,6 +27,7 @@ import {
   PASSWORD_HINT,
   validatePasswordStrength,
 } from "@/lib/passwordPolicy";
+import { dismissKeyboard, inferAutofillKind, noteAutofillChange } from "@/lib/autofillKeyboard";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 
 type Tab = "signin" | "signup";
@@ -49,6 +52,10 @@ export default function LoginScreen() {
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const nameRef = useRef<TextInputInstance>(null);
+  const usernameRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const isSignUp = tab === "signup";
   const isBusy = isSubmitting || isGoogleSubmitting || isAppleSubmitting;
@@ -89,6 +96,7 @@ export default function LoginScreen() {
   }, []);
 
   const handleSubmit = useCallback(async () => {
+    dismissKeyboard();
     if (!canSubmit || isBusy) return;
 
     if (isSignUp) {
@@ -139,6 +147,7 @@ export default function LoginScreen() {
   ]);
 
   const handleForgotPassword = useCallback(async () => {
+    dismissKeyboard();
     if (isBusy) return;
     if (!EMAIL_PATTERN.test(email.trim())) {
       setError("Enter your email address first, then tap Forgot password.");
@@ -169,6 +178,7 @@ export default function LoginScreen() {
   }, [email, isBusy, resetPassword]);
 
   const handleGoogleSignIn = useCallback(async () => {
+    dismissKeyboard();
     if (isBusy) return;
 
     setIsGoogleSubmitting(true);
@@ -192,6 +202,7 @@ export default function LoginScreen() {
   }, [isBusy, signInWithGoogle]);
 
   const handleAppleSignIn = useCallback(async () => {
+    dismissKeyboard();
     if (isBusy) return;
 
     setIsAppleSubmitting(true);
@@ -278,25 +289,36 @@ export default function LoginScreen() {
           {isSignUp ? (
             <>
               <Field
+                inputRef={nameRef}
                 icon={<User color={colors.onSurfaceVariant} size={18} />}
                 placeholder="Full name"
                 value={fullName}
                 onChangeText={setFullName}
                 autoCapitalize="words"
+                autoComplete="name"
                 textContentType="name"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => usernameRef.current?.focus()}
               />
               <Field
+                inputRef={usernameRef}
                 icon={<User color={colors.onSurfaceVariant} size={18} />}
                 placeholder="Username"
                 value={username}
                 onChangeText={setUsername}
                 autoCapitalize="none"
+                autoComplete="username"
                 textContentType="username"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => emailRef.current?.focus()}
               />
             </>
           ) : null}
 
           <Field
+            inputRef={emailRef}
             icon={<Mail color={colors.onSurfaceVariant} size={18} />}
             placeholder="Email address"
             value={email}
@@ -305,16 +327,23 @@ export default function LoginScreen() {
             autoComplete="email"
             keyboardType="email-address"
             textContentType="emailAddress"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
 
           <Field
+            inputRef={passwordRef}
             icon={<Lock color={colors.onSurfaceVariant} size={18} />}
             placeholder="Password"
             value={password}
             onChangeText={setPassword}
             autoCapitalize="none"
+            autoComplete={isSignUp ? "password-new" : "password"}
             secureTextEntry={!showPassword}
             textContentType={isSignUp ? "newPassword" : "password"}
+            returnKeyType="go"
+            onSubmitEditing={() => void handleSubmit()}
             trailing={
               <Pressable
                 accessibilityRole="button"
@@ -369,19 +398,24 @@ export default function LoginScreen() {
 }
 
 interface FieldProps {
+  inputRef?: React.Ref<TextInputInstance>;
   icon: React.ReactNode;
   placeholder: string;
   value: string;
   onChangeText: (text: string) => void;
   autoCapitalize?: "none" | "words" | "sentences" | "characters";
-  autoComplete?: "email" | "username" | "password" | "off";
+  autoComplete?: TextInputProps["autoComplete"];
   keyboardType?: "default" | "email-address";
   secureTextEntry?: boolean;
-  textContentType?: "name" | "username" | "emailAddress" | "password" | "newPassword";
+  textContentType?: TextInputProps["textContentType"];
+  returnKeyType?: TextInputProps["returnKeyType"];
+  blurOnSubmit?: boolean;
+  onSubmitEditing?: () => void;
   trailing?: React.ReactNode;
 }
 
 function Field({
+  inputRef,
   icon,
   placeholder,
   value,
@@ -391,22 +425,40 @@ function Field({
   keyboardType = "default",
   secureTextEntry = false,
   textContentType,
+  returnKeyType,
+  blurOnSubmit,
+  onSubmitEditing,
   trailing,
 }: FieldProps) {
+  const kind = inferAutofillKind({
+    secureTextEntry,
+    autoComplete,
+    textContentType,
+    keyboardType,
+  });
+
   return (
     <View style={styles.field}>
       {icon}
       <TextInput
+        ref={inputRef}
         style={styles.input}
         placeholder={placeholder}
         placeholderTextColor={colors.inverseOnSurface}
         value={value}
-        onChangeText={onChangeText}
+        onChangeText={(text) => {
+          noteAutofillChange(value, text, kind);
+          onChangeText(text);
+        }}
         onFocus={requestKeyboardScroll}
+        onSubmitEditing={onSubmitEditing}
         autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}
         autoCorrect={false}
+        blurOnSubmit={blurOnSubmit}
+        importantForAutofill="yes"
         keyboardType={keyboardType}
+        returnKeyType={returnKeyType}
         secureTextEntry={secureTextEntry}
         textContentType={textContentType}
       />

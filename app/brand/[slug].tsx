@@ -54,9 +54,7 @@ export default function BrandHubScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.kicker}>Partner brand</Text>
-        <Text style={styles.title}>
-          {brandName || "Brand"} Student Offers
-        </Text>
+        <Text style={styles.title}>{brandName || "Brand"}</Text>
         <Text style={styles.subtitle}>
           {brandName
             ? `Exclusive student discounts from ${brandName} on Uni Deals.`

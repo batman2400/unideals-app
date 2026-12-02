@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -10,6 +9,8 @@ import {
   Text,
   View,
 } from "react-native";
+
+import { showDialog } from "@/lib/appDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
@@ -173,7 +174,7 @@ export default function AdminPerksScreen() {
                 variant="ghost"
                 disabled={saving}
                 onPress={() => {
-                  Alert.alert("Delete this perk?", item.providerName, [
+                  showDialog("Delete this perk?", item.providerName, [
                     { text: "Cancel", style: "cancel" },
                     {
                       text: "Delete",

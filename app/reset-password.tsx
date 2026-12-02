@@ -1,3 +1,4 @@
+import type { TextInputInstance } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -5,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { KeyboardFormScroll, requestKeyboardScroll } from "@/components/KeyboardForm";
+import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
 import { useAuth } from "@/context/AuthContext";
 import { retryLastAuthDeepLink } from "@/lib/authDeepLink";
 import {
@@ -37,6 +39,7 @@ export default function ResetPasswordScreen() {
   const [status, setStatus] = useState<Status>("checking");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const confirmRef = useRef<TextInputInstance>(null);
   const [error, setError] = useState<string | null>(
     typeof params.error === "string" ? params.error : null,
   );
@@ -109,6 +112,7 @@ export default function ResetPasswordScreen() {
   }, [status, isAuthenticated, isLoading, signOut]);
 
   const handleSubmit = useCallback(async () => {
+    dismissKeyboard();
     const strengthError = validatePasswordStrength(password);
     if (strengthError) {
       setError(strengthError);
@@ -216,20 +220,36 @@ export default function ResetPasswordScreen() {
               placeholderTextColor={colors.inverseOnSurface}
               secureTextEntry
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(text) => {
+                noteAutofillChange(password, text, "password");
+                setPassword(text);
+              }}
               onFocus={requestKeyboardScroll}
+              onSubmitEditing={() => confirmRef.current?.focus()}
               autoCapitalize="none"
+              autoComplete="password-new"
+              importantForAutofill="yes"
+              returnKeyType="next"
+              blurOnSubmit={false}
               textContentType="newPassword"
             />
             <TextInput
+              ref={confirmRef}
               style={styles.input}
               placeholder="Confirm password"
               placeholderTextColor={colors.inverseOnSurface}
               secureTextEntry
               value={confirm}
-              onChangeText={setConfirm}
+              onChangeText={(text) => {
+                noteAutofillChange(confirm, text, "password");
+                setConfirm(text);
+              }}
               onFocus={requestKeyboardScroll}
+              onSubmitEditing={() => void handleSubmit()}
               autoCapitalize="none"
+              autoComplete="password-new"
+              importantForAutofill="yes"
+              returnKeyType="go"
               textContentType="newPassword"
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}

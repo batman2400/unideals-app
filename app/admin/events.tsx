@@ -3,7 +3,6 @@ import { CalendarDays, Search, Trash2 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -13,11 +12,14 @@ import {
   View,
 } from "react-native";
 
+import { showDialog } from "@/lib/appDialog";
+
 import {
   requestKeyboardScroll,
   useKeyboardScroll,
   withKeyboardPadding,
 } from "@/components/KeyboardForm";
+import { dismissKeyboard } from "@/lib/autofillKeyboard";
 import { isComingSoonEvent, isFinishedEvent } from "@/lib/eventTiming";
 import { useAdminEvents } from "@/lib/useAdmin";
 import { colors, radius, spacing } from "@/theme";
@@ -238,6 +240,9 @@ export function AdminEventsView({
                 style={styles.searchInput}
                 autoCapitalize="none"
                 autoCorrect={false}
+                returnKeyType="search"
+                blurOnSubmit
+                onSubmitEditing={dismissKeyboard}
                 onFocus={requestKeyboardScroll}
               />
             </View>
@@ -263,7 +268,7 @@ export function AdminEventsView({
             event={item}
             acting={actingId === item.id}
             onDelete={() => {
-              Alert.alert(
+              showDialog(
                 "Delete event?",
                 "Are you sure you want to delete this event permanently?",
                 [

@@ -13,7 +13,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { TAB_BAR_HEIGHT, floatingTabBarBottomOffset } from "@/lib/tabBar";
+import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
+
+import { TAB_BAR_OUTER_HEIGHT, floatingTabBarBottomOffset } from "@/lib/tabBar";
 import {
   searchUniversities,
   type UniversityOption,
@@ -52,7 +54,9 @@ export function UniversityPicker({
   );
 
   const tabClearance =
-    floatingTabBarBottomOffset(insets.bottom) + TAB_BAR_HEIGHT + spacing.md;
+    floatingTabBarBottomOffset(insets.bottom) +
+    TAB_BAR_OUTER_HEIGHT +
+    spacing.md;
   const availableHeight = Math.max(
     280,
     windowHeight - insets.top - tabClearance - spacing.sm,
@@ -156,8 +160,13 @@ export function UniversityPicker({
                 placeholderTextColor={colors.inverseOnSurface}
                 style={styles.searchInput}
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={(text) => {
+                  noteAutofillChange(query, text, "query");
+                  setQuery(text);
+                }}
                 returnKeyType="search"
+                blurOnSubmit
+                onSubmitEditing={dismissKeyboard}
               />
               {query ? (
                 <Pressable

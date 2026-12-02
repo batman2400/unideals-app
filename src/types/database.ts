@@ -91,6 +91,12 @@ export interface PublicDealRow {
   /** Store / branch where an In-Store deal can be redeemed. */
   location_name?: string | null;
   location_address?: string | null;
+  min_spend?: number | string | null;
+  sale_extra_percent?: number | string | null;
+  freebie_kind?: string | null;
+  offpeak_days?: number[] | null;
+  offpeak_start?: string | null;
+  offpeak_end?: string | null;
 }
 
 /** Camel-cased deal used across the mobile UI. */
@@ -114,6 +120,12 @@ export interface Deal {
   isExpired: boolean;
   locationName: string | null;
   locationAddress: string | null;
+  minSpend: number | null;
+  saleExtraPercent: number | null;
+  freebieKind: FreebieKind | null;
+  offpeakDays: number[] | null;
+  offpeakStart: string | null;
+  offpeakEnd: string | null;
 }
 
 export function mapDeal(row: PublicDealRow): Deal {
@@ -145,7 +157,32 @@ export function mapDeal(row: PublicDealRow): Deal {
         new Date(row.end_time).getTime() < Date.now()),
     locationName: row.location_name?.trim() || null,
     locationAddress: row.location_address?.trim() || null,
+    minSpend: parseOptionalNumber(row.min_spend),
+    saleExtraPercent: parseOptionalNumber(row.sale_extra_percent),
+    freebieKind: asFreebieKind(row.freebie_kind),
+    offpeakDays: parseOffpeakDays(row.offpeak_days),
+    offpeakStart: row.offpeak_start?.trim() || null,
+    offpeakEnd: row.offpeak_end?.trim() || null,
   };
+}
+
+function parseOptionalNumber(value: number | string | null | undefined): number | null {
+  if (value == null || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function asFreebieKind(value: string | null | undefined): FreebieKind | null {
+  if (value === "item" || value === "upgrade" || value === "combo") return value;
+  return null;
+}
+
+function parseOffpeakDays(value: number[] | null | undefined): number[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const days = value
+    .map((day) => Number(day))
+    .filter((day) => Number.isInteger(day) && day >= 1 && day <= 7);
+  return days.length > 0 ? days : null;
 }
 
 export type OnlineCodeEventType = "reveal" | "copy" | "click_through";
@@ -362,7 +399,11 @@ export type DealOfferType =
   | "bogo"
   | "free_trial"
   | "free_item"
+  | "stackable"
   | "custom";
+
+/** Free-item shape stored in `deals.freebie_kind`. */
+export type FreebieKind = "item" | "upgrade" | "combo";
 
 /** Row shape of `public.brands`. */
 export interface BrandRow {
