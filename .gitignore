@@ -29,5 +29,8 @@ yarn-error.*
 .DS_Store
 .idea/
 
+# Local Python bytecode from asset scripts.
+scripts/__pycache__/
+
 # Local TestFlight crash reports (contain tester emails).
 app store crash log/
