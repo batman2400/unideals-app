@@ -14,6 +14,8 @@ Zero-dependency Node 24 unit test suite, ESM path/mock loader, and native module
 | `student-and-perks.test.mjs` | Unit tests for `studentVerification.ts`, `studentEmailDomain.ts`, `universities.ts`, and `studentPerks.ts`. |
 | `deals-events-and-mappers.test.mjs` | Unit tests for `src/types/database.ts` mappers/lifecycles, `eventTiming.ts`, `useDeals.ts` filters, `useEvents.ts` filters, `usePartnerDeals.ts` metrics, and `tabBar.ts` layouts. |
 | `concurrency-and-auth-storage.test.mjs` | Unit tests for `withTimeout.ts`, `keychainLock.ts`, `secureAuthStorage.ts`, `authDeepLink.ts`, and `appUpdate.ts`. |
+| `structured-offers.test.mjs` | Unit tests for structured offers, Colombo off-peak windows (`dealForm.ts`), and structured `mapDeal` fields (`src/types/database.ts`). |
+| `dialogs-and-autofill.test.mjs` | Unit tests for `appDialog.ts`, `autofillKeyboard.ts`, and `tabBar.ts` inset/slack helpers. |
 
 ## Key behaviors / dependencies
 

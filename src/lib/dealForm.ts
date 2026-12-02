@@ -82,8 +82,7 @@ export function validateOfferValue(
   }
 
   if (offerType === "flat_amount_off") {
-    const amount = Number(trimmed.replace(/[^0-9.]/g, ""));
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (parsePositiveAmount(trimmed) == null) {
       return "Amount value must be a positive number.";
     }
   }
@@ -536,7 +535,12 @@ function toDraftNumber(value: number | string | null | undefined): number | null
 export function parsePositiveAmount(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const amount = Number(trimmed.replace(/[^0-9.]/g, ""));
+  const cleaned = trimmed
+    .replace(/,/g, "")
+    .replace(/^[^0-9-]+/, "")
+    .replace(/[^0-9]+$/, "");
+  if (!cleaned) return null;
+  const amount = Number(cleaned);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   return amount;
 }
@@ -793,10 +797,11 @@ export function nextOfferWindowLabel(
   const startMinutes = parseClockMinutes(start) ?? 0;
   const fallbackDay = days[0];
   if (fallbackDay == null) return null;
-  let nextDay = fallbackDay;
-  if (days.includes(isoDay) && minutes < startMinutes) nextDay = isoDay;
-  else nextDay = days.find((day) => day > isoDay) ?? fallbackDay;
+  const opensLaterToday = days.includes(isoDay) && minutes < startMinutes;
+  const nextDay = opensLaterToday
+    ? isoDay
+    : (days.find((day) => day > isoDay) ?? fallbackDay);
 
-  const when = nextDay === isoDay ? "today" : (DAY_LONG[nextDay] ?? "soon");
+  const when = opensLaterToday ? "today" : (DAY_LONG[nextDay] ?? "soon");
   return `Next: ${when}, ${formatClock(start, true)}`;
 }

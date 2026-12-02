@@ -16,6 +16,7 @@ import {
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,

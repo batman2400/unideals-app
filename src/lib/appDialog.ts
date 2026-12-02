@@ -23,7 +23,11 @@ const queue: DialogRequest[] = [];
 export function subscribeDialog(next: Listener): () => void {
   listener = next;
   return () => {
-    if (listener === next) listener = null;
+    if (listener === next) {
+      listener = null;
+      active = false;
+      queue.length = 0;
+    }
   };
 }
 
