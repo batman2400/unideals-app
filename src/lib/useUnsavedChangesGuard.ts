@@ -1,5 +1,5 @@
-import { useNavigation } from "expo-router";
-import { useEffect, useRef } from "react";
+import { usePreventRemove } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 
 /**
@@ -7,18 +7,17 @@ import { Alert } from "react-native";
  * called (e.g. after a successful submit).
  */
 export function useUnsavedChangesGuard(isDirty: boolean): () => void {
-  const navigation = useNavigation();
-  const allowLeaveRef = useRef(false);
-
-  const allowLeave = () => {
-    allowLeaveRef.current = true;
-  };
+  const [suppressed, setSuppressed] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener("beforeRemove", (event) => {
-      if (allowLeaveRef.current || !isDirty) return;
+    if (!isDirty && suppressed) {
+      setSuppressed(false);
+    }
+  }, [isDirty, suppressed]);
 
-      event.preventDefault();
+  const disablePrevention = usePreventRemove(
+    isDirty && !suppressed,
+    ({ repeat }) => {
       Alert.alert(
         "Discard changes?",
         "You have unsaved changes. Leave without saving?",
@@ -28,16 +27,17 @@ export function useUnsavedChangesGuard(isDirty: boolean): () => void {
             text: "Discard",
             style: "destructive",
             onPress: () => {
-              allowLeaveRef.current = true;
-              navigation.dispatch(event.data.action);
+              setSuppressed(true);
+              repeat();
             },
           },
         ],
       );
-    });
+    },
+  );
 
-    return unsubscribe;
-  }, [navigation, isDirty]);
-
-  return allowLeave;
+  return useCallback(() => {
+    setSuppressed(true);
+    disablePrevention();
+  }, [disablePrevention]);
 }

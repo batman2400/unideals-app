@@ -52,13 +52,21 @@ function hasConnectionDropped(result: unknown): boolean {
   );
 }
 
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function parseParams(url: string): Record<string, string> {
   const params: Record<string, string> = {};
 
   const pushPair = (raw: string): void => {
     const [rawKey, ...rest] = raw.split("=");
     if (!rawKey) return;
-    params[decodeURIComponent(rawKey)] = decodeURIComponent(
+    params[safeDecode(rawKey)] = safeDecode(
       rest.join("=").replace(/\+/g, " "),
     );
   };
@@ -133,7 +141,7 @@ export async function handleAuthDeepLink(
     if (params.code) {
       const code = params.code;
       if (lastConsumedCode === code) {
-        return { handled: true, type: null, isRecovery: false, error: null };
+        return { handled: true, type, isRecovery, error: null };
       }
 
       const inFlight = inFlightExchanges.get(code);

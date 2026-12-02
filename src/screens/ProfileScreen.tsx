@@ -13,11 +13,10 @@ import {
   Store,
   Trash2,
 } from "lucide-react-native";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -71,7 +70,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const keyboardInset = useKeyboardScroll(scrollRef);
   const onScroll = useTabBarCollapseScrollHandler();
   const [isSigningOut, setIsSigningOut] = useState(false);

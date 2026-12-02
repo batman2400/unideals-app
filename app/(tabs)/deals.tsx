@@ -310,7 +310,7 @@ export default function DealsScreen() {
                 <Text style={styles.errorText}>{error}</Text>
                 <Button label="Retry" onPress={() => void refresh()} />
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.stateBlock}>

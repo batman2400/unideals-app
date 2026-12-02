@@ -212,8 +212,21 @@ export function parseDateTime(
   const day = Number(dateMatch[3]);
   const hour = Number(timeMatch[1]);
   const minute = Number(timeMatch[2]);
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hour > 23 || minute > 59) {
+    return null;
+  }
   const next = new Date(year, month, day, hour, minute, 0, 0);
-  return Number.isNaN(next.getTime()) ? null : next;
+  if (
+    Number.isNaN(next.getTime()) ||
+    next.getFullYear() !== year ||
+    next.getMonth() !== month ||
+    next.getDate() !== day ||
+    next.getHours() !== hour ||
+    next.getMinutes() !== minute
+  ) {
+    return null;
+  }
+  return next;
 }
 
 /** Split an ISO timestamp into local `YYYY-MM-DD` / `HH:MM` fields. */

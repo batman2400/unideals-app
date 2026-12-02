@@ -1,6 +1,6 @@
 import { useRouter, type Href } from "expo-router";
 import { Bookmark } from "lucide-react-native";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   Dimensions,
   ImageBackground,
@@ -47,7 +47,7 @@ const CARD_RADIUS = 16;
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const keyboardInset = useKeyboardScroll(scrollRef);
   const onScroll = useTabBarCollapseScrollHandler();
   const {

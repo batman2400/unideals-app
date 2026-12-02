@@ -38,7 +38,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function FloatingTabBar({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
 }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -107,7 +108,8 @@ export function FloatingTabBar({
       route={item.route}
       focused={!onSearch && state.index === item.index}
       descriptor={descriptors[item.route.key]}
-      navigation={navigation}
+      emitter={emitter}
+      navigateToTab={navigateToTab}
       onSearch={onSearch}
       onLeaveSearch={leaveSearch}
       pillWidth={barLayout.pillWidth}
@@ -142,7 +144,8 @@ function TabItem({
   route,
   focused,
   descriptor,
-  navigation,
+  emitter,
+  navigateToTab,
   onSearch,
   onLeaveSearch,
   pillWidth,
@@ -151,7 +154,8 @@ function TabItem({
   route: TabRoute;
   focused: boolean;
   descriptor: FloatingTabBarProps["descriptors"][string] | undefined;
-  navigation: FloatingTabBarProps["navigation"];
+  emitter: FloatingTabBarProps["emitter"];
+  navigateToTab: FloatingTabBarProps["navigateToTab"];
   onSearch: boolean;
   onLeaveSearch: (tabName: string) => void;
   pillWidth: number;
@@ -197,13 +201,13 @@ function TabItem({
           onLeaveSearch(route.name);
           return;
         }
-        const event = navigation.emit({
+        const event = emitter.emit({
           type: "tabPress",
           target: route.key,
           canPreventDefault: true,
         });
         if (!focused && !event.defaultPrevented) {
-          navigation.navigate(route.name, route.params);
+          navigateToTab(route.key);
         }
       }}
       style={[

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { ChevronLeft, Search } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   FlatList,
   Pressable,
@@ -77,7 +77,7 @@ export default function SearchScreen() {
     q?: string | string[];
   }>();
   const { leaveSearch } = useTabBarMotion();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const { deals, isLoading: dealsLoading, isRefreshing: dealsRefreshing, error: dealsError, refresh: refreshDeals } =
     useDeals();
@@ -369,7 +369,7 @@ export default function SearchScreen() {
                   }}
                 />
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.stateBlock}>

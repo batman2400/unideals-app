@@ -12,6 +12,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -155,19 +156,21 @@ export function useKeyboardScroll(ref: RefObject<unknown>): number {
   return inset;
 }
 
+export type ScrollViewRef = ComponentRef<typeof ScrollView>;
+
 type KeyboardFormScrollProps = ScrollViewProps & {
   children?: ReactNode;
 };
 
-export const KeyboardFormScroll = forwardRef<ScrollView, KeyboardFormScrollProps>(
+export const KeyboardFormScroll = forwardRef<ScrollViewRef, KeyboardFormScrollProps>(
   function KeyboardFormScroll(
     { style, contentContainerStyle, children, ...rest },
     ref,
   ) {
-    const innerRef = useRef<ScrollView>(null);
+    const innerRef = useRef<ScrollViewRef>(null);
     const keyboardInset = useKeyboardScroll(innerRef);
 
-    useImperativeHandle(ref, () => innerRef.current as ScrollView);
+    useImperativeHandle(ref, () => innerRef.current as ScrollViewRef);
 
     return (
       <ScrollView

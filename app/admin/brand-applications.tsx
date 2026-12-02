@@ -147,7 +147,7 @@ export default function AdminBrandApplicationsScreen() {
           </View>
         }
         ListEmptyComponent={
-          unavailable ? null : (
+          unavailable ? undefined : (
             <Text style={styles.empty}>No brand applications waiting.</Text>
           )
         }

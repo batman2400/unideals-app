@@ -700,7 +700,7 @@ export function getAdminDealLifecycle(
     return "active";
   }
 
-  if (end && end < now) return "expired";
+  if (st === "expired" || (end && end < now)) return "expired";
   return "other";
 }
 

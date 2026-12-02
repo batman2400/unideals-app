@@ -68,7 +68,7 @@ export default function SavedDealsScreen() {
               <Text style={styles.errorText}>
                 {[error, savedError].filter(Boolean).join(" ")}
               </Text>
-            ) : null
+            ) : undefined
           }
           ListFooterComponent={
             hiddenCount > 0 && deals.length > 0 ? (
@@ -77,7 +77,7 @@ export default function SavedDealsScreen() {
                   ? "1 saved offer is no longer available."
                   : `${hiddenCount} saved offers are no longer available.`}
               </Text>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             savedError ? (

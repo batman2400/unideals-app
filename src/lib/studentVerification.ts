@@ -17,7 +17,12 @@ export function studentVerificationExpiresAt(
   if (Number.isNaN(start.getTime())) return null;
 
   const expires = new Date(start.getTime());
+  const origMonth = start.getUTCMonth();
   expires.setUTCFullYear(expires.getUTCFullYear() + STUDENT_VERIFICATION_YEARS);
+  // Clamp Feb 29 leap-day approvals to Feb 28 (matches Postgres `interval '1 year'`).
+  if (expires.getUTCMonth() !== origMonth) {
+    expires.setUTCDate(0);
+  }
   return expires;
 }
 
