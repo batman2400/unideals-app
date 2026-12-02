@@ -783,6 +783,11 @@ export interface UseAdminEventsResult {
   deleteEvent: (eventId: string) => Promise<string | null>;
 }
 
+/** Strips PostgREST filter/logic delimiters before interpolating into `.or()`. */
+export function sanitizePostgrestSearch(raw: string): string {
+  return raw.replace(/[(),.%*\\"']/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function useAdminEvents(searchQuery: string): UseAdminEventsResult {
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -806,7 +811,7 @@ export function useAdminEvents(searchQuery: string): UseAdminEventsResult {
         .select("*")
         .order("start_time", { ascending: false });
 
-      const trimmed = searchQuery.trim();
+      const trimmed = sanitizePostgrestSearch(searchQuery);
       if (trimmed) {
         query = query.or(
           `title.ilike.%${trimmed}%,category.ilike.%${trimmed}%,university_name.ilike.%${trimmed}%`,

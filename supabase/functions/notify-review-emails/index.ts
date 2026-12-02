@@ -9,6 +9,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_CHUNK_SIZE = 100;
+const FETCH_TIMEOUT_MS = 8000;
 const ANDROID_CHANNEL_ID = "deals-events";
 const TRANSACTIONAL_FROM = "Uni Deals <support@updates.unideals.co>";
 const REPLY_TO = "unideals.lk@gmail.com";
@@ -44,21 +46,48 @@ function jsonResponse(
   });
 }
 
-function jwtRole(authHeader: string | null): string | null {
-  if (!authHeader?.toLowerCase().startsWith("bearer ")) return null;
-  const token = authHeader.slice(7).trim();
-  const payloadPart = token.split(".")[1];
-  if (!payloadPart) return null;
-  try {
-    const padded = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
-    const pad = padded.length % 4;
-    const withPad =
-      pad === 2 ? `${padded}==` : pad === 3 ? `${padded}=` : padded;
-    const payload = JSON.parse(atob(withPad)) as { role?: unknown };
-    return typeof payload.role === "string" ? payload.role : null;
-  } catch {
-    return null;
+function constantTimeEqual(a: string, b: string): boolean {
+  const aBytes = new TextEncoder().encode(a);
+  const bBytes = new TextEncoder().encode(b);
+  const len = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < len; i += 1) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
   }
+  return diff === 0;
+}
+
+function isAuthorizedRequest(
+  req: Request,
+  serviceKey: string,
+  webhookSecret: string,
+): boolean {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer && constantTimeEqual(bearer, serviceKey)) {
+      return true;
+    }
+  }
+  if (webhookSecret) {
+    const headerSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
+    if (headerSecret && constantTimeEqual(headerSecret, webhookSecret)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function sanitizeHeader(value: string): string {
+  return value.replace(/[\r\n\0]+/g, " ").trim();
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const groups: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    groups.push(items.slice(i, i + size));
+  }
+  return groups;
 }
 
 function asString(value: unknown): string {
@@ -112,24 +141,31 @@ async function sendEmail(
   resendKey: string,
   input: { to: string; subject: string; html: string },
 ): Promise<string | null> {
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${resendKey}`,
-    },
-    body: JSON.stringify({
-      from: TRANSACTIONAL_FROM,
-      reply_to: REPLY_TO,
-      to: [input.to],
-      subject: input.subject,
-      html: input.html,
-    }),
-  });
-  if (response.ok) return null;
-  const detail = await response.text();
-  console.error("Resend rejected the message:", detail);
-  return "Could not send the email.";
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${resendKey}`,
+      },
+      body: JSON.stringify({
+        from: TRANSACTIONAL_FROM,
+        reply_to: REPLY_TO,
+        to: [input.to],
+        subject: sanitizeHeader(input.subject),
+        html: input.html,
+      }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (response.ok) return null;
+    const detail = await response.text();
+    console.error("Resend rejected the message:", detail);
+    return "Could not send the email.";
+  } catch (caught) {
+    const msg = caught instanceof Error ? caught.message : String(caught);
+    console.error("Resend request error:", msg);
+    return "Could not send the email.";
+  }
 }
 
 async function accountOf(
@@ -164,7 +200,7 @@ async function sendUserPush(
 
   if (error) {
     console.error("Could not load push tokens:", error.message);
-    return { sent: 0, error: error.message };
+    return { sent: 0, error: "Could not load push tokens." };
   }
 
   const tokens = [
@@ -176,50 +212,72 @@ async function sendUserPush(
   ];
   if (tokens.length === 0) return { sent: 0, error: null };
 
-  const response = await fetch(EXPO_PUSH_URL, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Accept-Encoding": "gzip, deflate",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(
-      tokens.map((to) => ({
-        to,
-        title,
-        body: clip(body, 160),
-        sound: "default" as const,
-        channelId: ANDROID_CHANNEL_ID,
-        data,
-      })),
-    ),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    console.error("Expo push failed:", detail);
-    return { sent: 0, error: "Expo push failed" };
-  }
-
-  const payload = (await response.json()) as { data?: ExpoTicket[] };
   const deadTokens: string[] = [];
   let sent = 0;
-  (payload.data ?? []).forEach((ticket, index) => {
-    if (ticket.status === "ok") {
-      sent += 1;
-      return;
-    }
-    if (ticket.details?.error === "DeviceNotRegistered") {
-      const token = tokens[index];
-      if (token) deadTokens.push(token);
-    }
-  });
+  let failedChunks = 0;
+  const groups = chunk(tokens, EXPO_CHUNK_SIZE);
 
-  if (deadTokens.length > 0) {
-    await supabase.from("push_tokens").delete().in("expo_push_token", deadTokens);
+  for (const group of groups) {
+    try {
+      const response = await fetch(EXPO_PUSH_URL, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Accept-Encoding": "gzip, deflate",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          group.map((to) => ({
+            to,
+            title,
+            body: clip(body, 160),
+            sound: "default" as const,
+            channelId: ANDROID_CHANNEL_ID,
+            data,
+          })),
+        ),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        const detail = await response.text();
+        console.error(`Expo push chunk failed (${response.status}):`, detail);
+        failedChunks += 1;
+        continue;
+      }
+
+      const payload = (await response.json()) as { data?: ExpoTicket[] };
+      (payload.data ?? []).forEach((ticket, index) => {
+        if (ticket.status === "ok") {
+          sent += 1;
+          return;
+        }
+        if (ticket.details?.error === "DeviceNotRegistered") {
+          const token = group[index];
+          if (token) deadTokens.push(token);
+        }
+      });
+    } catch (caught) {
+      const msg = caught instanceof Error ? caught.message : String(caught);
+      console.error("Expo push chunk request error:", msg);
+      failedChunks += 1;
+    }
   }
 
-  return { sent, error: null };
+  for (const deadGroup of chunk(deadTokens, EXPO_CHUNK_SIZE)) {
+    const { error: deleteError } = await supabase
+      .from("push_tokens")
+      .delete()
+      .in("expo_push_token", deadGroup);
+    if (deleteError) {
+      console.error("Could not prune dead push tokens:", deleteError.message);
+    }
+  }
+
+  if (failedChunks === groups.length) {
+    return { sent: 0, error: "Expo push failed" };
+  }
+  return { sent, error: failedChunks > 0 ? "Some push chunks failed" : null };
 }
 
 async function emailAndPush(
@@ -241,28 +299,54 @@ async function emailAndPush(
     input.fallbackEmail ?? "",
   );
   if (!account) {
-    return jsonResponse({ ok: true, skipped: true, reason: "no_email" });
+    const push = await sendUserPush(
+      supabase,
+      input.userId,
+      input.pushTitle,
+      input.pushBody,
+      { type: input.pushType },
+    );
+    return jsonResponse({
+      ok: true,
+      emailed: false,
+      reason: "no_email",
+      pushSent: push.sent,
+      ...(push.error ? { pushError: push.error } : {}),
+    });
   }
 
-  const emailError = await sendEmail(resendKey, {
-    to: account.email,
-    subject: input.subject,
-    html: input.html(account.name),
-  });
-  if (emailError) {
+  const [emailSettled, pushSettled] = await Promise.allSettled([
+    sendEmail(resendKey, {
+      to: account.email,
+      subject: input.subject,
+      html: input.html(account.name),
+    }),
+    sendUserPush(
+      supabase,
+      input.userId,
+      input.pushTitle,
+      input.pushBody,
+      { type: input.pushType },
+    ),
+  ]);
+
+  const emailError =
+    emailSettled.status === "fulfilled"
+      ? emailSettled.value
+      : "Could not send the email.";
+  const push =
+    pushSettled.status === "fulfilled"
+      ? pushSettled.value
+      : { sent: 0, error: "Expo push failed" };
+
+  if (emailError && push.sent === 0) {
     return jsonResponse({ error: emailError }, 502);
   }
 
-  const push = await sendUserPush(
-    supabase,
-    input.userId,
-    input.pushTitle,
-    input.pushBody,
-    { type: input.pushType },
-  );
   return jsonResponse({
     ok: true,
-    emailed: true,
+    emailed: !emailError,
+    ...(emailError ? { emailError } : {}),
     pushSent: push.sent,
     ...(push.error ? { pushError: push.error } : {}),
   });
@@ -448,7 +532,15 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
-  if (jwtRole(req.headers.get("Authorization")) !== "service_role") {
+  const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const webhookSecret = Deno.env.get("WEBHOOK_SECRET") ?? "";
+  if (!resendKey || !supabaseUrl || !serviceKey) {
+    return jsonResponse({ error: "Server misconfigured" }, 500);
+  }
+
+  if (!isAuthorizedRequest(req, serviceKey, webhookSecret)) {
     return jsonResponse({ error: "Forbidden" }, 403);
   }
 
@@ -457,13 +549,6 @@ Deno.serve(async (req) => {
     payload = (await req.json()) as WebhookPayload;
   } catch {
     return jsonResponse({ error: "Invalid JSON" }, 400);
-  }
-
-  const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
-  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (!resendKey || !supabaseUrl || !serviceKey) {
-    return jsonResponse({ error: "Missing Supabase or Resend env" }, 500);
   }
 
   const teamInbox = Deno.env.get("ADMIN_NOTIFY_EMAIL")?.trim() || DEFAULT_TEAM_INBOX;

@@ -7,7 +7,10 @@ import {
   prepareImageForUpload,
 } from "@/lib/compressImage";
 import { supabase } from "@/lib/supabase";
-import { uploadLocalFile } from "@/lib/uploadLocalFile";
+import {
+  assertValidUploadUserId,
+  uploadLocalFile,
+} from "@/lib/uploadLocalFile";
 
 export const DEAL_IMAGES_BUCKET = "deal-images";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -41,9 +44,10 @@ export interface UploadDealImageResult {
 export async function uploadDealImage(
   input: UploadDealImageInput,
 ): Promise<UploadDealImageResult> {
-  if (!input.userId) {
-    throw new Error("Unable to resolve partner account for image upload.");
-  }
+  const userId = assertValidUploadUserId(
+    input.userId,
+    "Unable to resolve partner account for image upload.",
+  );
 
   const prepared = await prepareImageForUpload({
     uri: input.uri,
@@ -55,7 +59,7 @@ export async function uploadDealImage(
 
   const brandSegment = sanitizePathSegment(input.brandName) || "brand";
   const ext = extensionForMime(prepared.mimeType);
-  const filePath = `partners/${input.userId}/${brandSegment}/${Date.now()}-${randomSuffix()}.${ext}`;
+  const filePath = `partners/${userId}/${brandSegment}/${Date.now()}-${randomSuffix()}.${ext}`;
 
   await uploadLocalFile({
     bucket: DEAL_IMAGES_BUCKET,

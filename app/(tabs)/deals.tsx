@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Bookmark, Sparkles, Tag } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   RefreshControl,
   StyleSheet,
@@ -32,19 +32,23 @@ import { asScheduleParam, dealPath, perkPath } from "@/lib/routeParams";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
 import { useDeals } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
-import { PERK_CATEGORIES } from "@/lib/studentPerks";
+import { PERK_CATEGORIES, type StudentPerk } from "@/lib/studentPerks";
 import { useStudentPerks } from "@/lib/useStudentPerks";
 import { colors, spacing } from "@/theme";
-import { OFFICIAL_DEAL_CATEGORIES } from "@/types/database";
+import { OFFICIAL_DEAL_CATEGORIES, type Deal } from "@/types/database";
 
-const CATEGORIES = [
-  { id: "all", label: "All", value: "All" },
+const CATEGORY_CHIPS = [
+  { id: "All", label: "All" },
   ...OFFICIAL_DEAL_CATEGORIES.map((category) => ({
     id: category,
     label: category,
-    value: category,
   })),
-];
+] as const;
+
+const CATALOGUE_OPTIONS = [
+  { value: "local", label: "Local deals" },
+  { value: "perks", label: "Global perks" },
+] as const;
 
 type ScheduleTab = "all" | "live" | "coming_soon";
 type CatalogueTab = "local" | "perks";
@@ -88,6 +92,7 @@ export default function DealsScreen() {
   }, [params.catalogue]);
 
   const { live, comingSoon } = useMemo(() => partitionDeals(deals), [deals]);
+  const visibleTotal = live.length + comingSoon.length;
 
   const perkCategories = useMemo(
     () => [
@@ -115,6 +120,54 @@ export default function DealsScreen() {
     if (activeCategory === "All") return pool;
     return pool.filter((deal) => deal.category === activeCategory);
   }, [live, comingSoon, scheduleTab, activeCategory]);
+
+  const perkCategoryOptions = useMemo(
+    () =>
+      perkCategories.map((category) => ({
+        id: category,
+        label: category,
+      })),
+    [perkCategories],
+  );
+
+  const scheduleOptions = useMemo(
+    () => [
+      { value: "all" as const, label: "All", count: visibleTotal },
+      { value: "live" as const, label: "Live", count: live.length },
+      {
+        value: "coming_soon" as const,
+        label: "Soon",
+        menuLabel: "Coming soon",
+        count: comingSoon.length,
+      },
+    ],
+    [comingSoon.length, live.length, visibleTotal],
+  );
+
+  const handleOpenDeal = useCallback(
+    (deal: Deal) => router.push(dealPath(deal.id)),
+    [router],
+  );
+
+  const renderPerkItem = useCallback(
+    ({ item }: { item: StudentPerk }) => (
+      <PerkCard perk={item} onPress={() => router.push(perkPath(item.id))} />
+    ),
+    [router],
+  );
+
+  const renderDealItem = useCallback(
+    ({ item }: { item: Deal }) => (
+      <DealCard
+        deal={item}
+        saved={savedIds.has(item.id)}
+        saveDisabled={savedLoading}
+        onToggleSave={toggleSave}
+        onPress={handleOpenDeal}
+      />
+    ),
+    [handleOpenDeal, savedIds, savedLoading, toggleSave],
+  );
 
   return (
     <Animated.View
@@ -152,10 +205,7 @@ export default function DealsScreen() {
           <FilterBar
             value={catalogue}
             onChange={setCatalogue}
-            options={[
-              { value: "local", label: "Local deals" },
-              { value: "perks", label: "Global perks" },
-            ]}
+            options={CATALOGUE_OPTIONS}
           />
         </View>
 
@@ -167,31 +217,16 @@ export default function DealsScreen() {
                 active={scheduleTab !== "all"}
                 value={scheduleTab}
                 onChange={setScheduleTab}
-                options={[
-                  { value: "all", label: "All", count: deals.length },
-                  { value: "live", label: "Live", count: live.length },
-                  {
-                    value: "coming_soon",
-                    label: "Soon",
-                    menuLabel: "Coming soon",
-                    count: comingSoon.length,
-                  },
-                ]}
+                options={scheduleOptions}
               />
             }
-            options={CATEGORIES.map((category) => ({
-              id: category.value,
-              label: category.label,
-            }))}
+            options={CATEGORY_CHIPS}
             value={activeCategory}
             onChange={setActiveCategory}
           />
         ) : (
           <FilterChipRow
-            options={perkCategories.map((category) => ({
-              id: category,
-              label: category,
-            }))}
+            options={perkCategoryOptions}
             value={perkCategory}
             onChange={setPerkCategory}
           />
@@ -223,12 +258,7 @@ export default function DealsScreen() {
                 tintColor={colors.primary}
               />
             }
-            renderItem={({ item }) => (
-              <PerkCard
-                perk={item}
-                onPress={() => router.push(perkPath(item.id))}
-              />
-            )}
+            renderItem={renderPerkItem}
             ListHeaderComponent={
               <View style={styles.perkIntro}>
                 <Text style={styles.stateBody}>
@@ -284,15 +314,7 @@ export default function DealsScreen() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) => (
-            <DealCard
-              deal={item}
-              saved={savedIds.has(item.id)}
-              saveDisabled={savedLoading}
-              onToggleSave={toggleSave}
-              onPress={(deal) => router.push(dealPath(deal.id))}
-            />
-          )}
+          renderItem={renderDealItem}
           ListHeaderComponent={
             error ? (
               <View style={styles.errorBlock}>

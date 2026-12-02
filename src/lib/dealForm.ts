@@ -233,8 +233,26 @@ export function parseOfferLabel(offerLabel: string): {
 }
 
 export function generateRedemptionCode(): string {
+  const alphabetLen = CODE_ALPHABET.length;
+  const maxUnbiased = 256 - (256 % alphabetLen);
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.getRandomValues === "function") {
+    let body = "";
+    const buf = new Uint8Array(16);
+    while (body.length < 10) {
+      cryptoApi.getRandomValues(buf);
+      for (let i = 0; i < buf.length && body.length < 10; i += 1) {
+        const byte = buf[i];
+        if (byte !== undefined && byte < maxUnbiased) {
+          body += CODE_ALPHABET[byte % alphabetLen];
+        }
+      }
+    }
+    return `UD-${body}`;
+  }
+
   const body = Array.from({ length: 10 }, () => {
-    const index = Math.floor(Math.random() * CODE_ALPHABET.length);
+    const index = Math.floor(Math.random() * alphabetLen);
     return CODE_ALPHABET[index];
   }).join("");
   return `UD-${body}`;
@@ -332,6 +350,9 @@ function discountTailPattern(offer: string): string {
 }
 
 /** Drop a trailing " | 4% OFF" so the offer line is not repeated. */
+const TRAILING_DISCOUNT_REGEX_CACHE = new Map<string, RegExp>();
+const MAX_TRAILING_DISCOUNT_CACHE = 200;
+
 export function withoutTrailingDiscount(
   value: string,
   discount: string | null | undefined,
@@ -339,10 +360,20 @@ export function withoutTrailingDiscount(
   const offer = formatDiscountLabel(discount);
   const text = value.trim();
   if (!offer || !text) return text;
-  const pattern = new RegExp(
-    `\\s*(?:[|•·:\\-–—]\\s*)?${discountTailPattern(offer)}[.!?]*\\s*$`,
-    "i",
-  );
+  let pattern = TRAILING_DISCOUNT_REGEX_CACHE.get(offer);
+  if (!pattern) {
+    pattern = new RegExp(
+      `\\s*(?:[|•·:\\-–—]\\s*)?${discountTailPattern(offer)}[.!?]*\\s*$`,
+      "i",
+    );
+    if (TRAILING_DISCOUNT_REGEX_CACHE.size >= MAX_TRAILING_DISCOUNT_CACHE) {
+      const oldestKey = TRAILING_DISCOUNT_REGEX_CACHE.keys().next().value;
+      if (oldestKey !== undefined) {
+        TRAILING_DISCOUNT_REGEX_CACHE.delete(oldestKey);
+      }
+    }
+    TRAILING_DISCOUNT_REGEX_CACHE.set(offer, pattern);
+  }
   return text.replace(pattern, "").trim();
 }
 

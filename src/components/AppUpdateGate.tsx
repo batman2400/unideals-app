@@ -95,7 +95,10 @@ function StoreUpdateScreen({ url }: { url: string }) {
         This version of the app is no longer supported. Install the latest
         version from the store to keep using Uni Deals.
       </Text>
-      <Button label="Update" onPress={() => void Linking.openURL(url)} />
+      <Button
+        label="Update"
+        onPress={() => void Linking.openURL(url).catch(() => {})}
+      />
     </View>
   );
 }

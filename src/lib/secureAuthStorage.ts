@@ -23,6 +23,10 @@ import { withKeychainLock } from "@/lib/keychainLock";
 
 const CHUNK_SIZE = 1800;
 const KEYCHAIN_STEP_TIMEOUT_MS = 4000;
+const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions | undefined =
+  typeof SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY === "number"
+    ? { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
+    : undefined;
 
 type AuthStorage = {
   getItem: (key: string) => Promise<string | null>;
@@ -70,11 +74,12 @@ async function readSecure(key: string): Promise<string | null> {
     if (!Number.isFinite(count) || count < 1) return null;
     let value = "";
     for (let i = 0; i < count; i += 1) {
-      value +=
-        (await withStepTimeout(
-          SecureStore.getItemAsync(partKey(key, i)),
-          `getItem part ${i}`,
-        )) ?? "";
+      const part = await withStepTimeout(
+        SecureStore.getItemAsync(partKey(key, i)),
+        `getItem part ${i}`,
+      );
+      if (part == null) return null;
+      value += part;
     }
     return value;
   }
@@ -102,12 +107,13 @@ async function writeSecure(key: string, value: string): Promise<void> {
       SecureStore.setItemAsync(
         partKey(key, i),
         value.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE),
+        SECURE_STORE_OPTIONS,
       ),
       `setItem part ${i}`,
     );
   }
   await withStepTimeout(
-    SecureStore.setItemAsync(countKey(key), String(chunks)),
+    SecureStore.setItemAsync(countKey(key), String(chunks), SECURE_STORE_OPTIONS),
     "setItem count",
   );
   await deleteSecure(key);
@@ -181,8 +187,8 @@ const nativeStorage: AuthStorage = {
         await writeSecure(key, value);
         await AsyncStorage.removeItem(key);
       } catch (error) {
+        // Keep session in memoryStore rather than writing tokens to plaintext AsyncStorage.
         console.error("[auth-storage] setItem failed:", error);
-        await AsyncStorage.setItem(key, value);
       }
     });
   },

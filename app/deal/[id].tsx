@@ -312,7 +312,7 @@ export default function DealDetailScreen() {
             <ClosedHoursWall
               nextLabel={nextOfferWindowLabel(deal)}
               hours={
-                fullOfferTerms(deal).find((line) => line.includes("–")) ?? null
+                termLines.find((line) => line.includes("–")) ?? null
               }
             />
           ) : deal.type === "In-Store" ? (
@@ -479,7 +479,20 @@ function OnlineRedemption({
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
   const [logNotice, setLogNotice] = useState<string | null>(null);
+  const activeRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safeStoreUrl = asHttpUrl(storeUrl);
+
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const logEvent = useCallback(async (eventType: OnlineCodeEventType) => {
     const { error } = await supabase.rpc("log_online_code_event", {
@@ -488,7 +501,9 @@ function OnlineRedemption({
     });
     if (error) {
       console.warn("log_online_code_event failed", error);
-      setLogNotice("Could not record this action. Your code still works.");
+      if (activeRef.current) {
+        setLogNotice("Could not record this action. Your code still works.");
+      }
     }
   }, [dealId]);
 
@@ -503,6 +518,7 @@ function OnlineRedemption({
         REQUEST_TIMEOUT_MS,
         "Revealing this code is taking too long. Check your connection and try again.",
       );
+      if (!activeRef.current) return;
 
       if (error) {
         setRevealError(
@@ -522,26 +538,31 @@ function OnlineRedemption({
       setRevealedCode(nextCode);
       setRevealed(true);
     } catch (caught) {
+      if (!activeRef.current) return;
       setRevealError(
         toErrorMessage(caught, "Could not reveal this code. Try again."),
       );
     } finally {
-      setRevealing(false);
+      if (activeRef.current) setRevealing(false);
     }
   }, [dealId]);
 
   const handleCopy = useCallback(async () => {
     if (!revealedCode) return;
     await Clipboard.setStringAsync(revealedCode);
+    if (!activeRef.current) return;
     setCopied(true);
     void logEvent("copy");
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      if (activeRef.current) setCopied(false);
+    }, 2000);
   }, [revealedCode, logEvent]);
 
   const handleStore = useCallback(async () => {
     if (!safeStoreUrl) return;
     void logEvent("click_through");
-    await Linking.openURL(safeStoreUrl);
+    await Linking.openURL(safeStoreUrl).catch(() => {});
   }, [safeStoreUrl, logEvent]);
 
   return (
@@ -675,8 +696,10 @@ function InStoreRedemption({ dealId }: { dealId: number }) {
     return () => clearInterval(id);
   }, [expiresAt, alreadyRedeemed]);
 
+  const expired = Boolean(ticketCode && !alreadyRedeemed && secondsLeft <= 0);
+
   useEffect(() => {
-    if (!ticketCode) return;
+    if (!ticketCode || alreadyRedeemed || expired) return;
 
     const channel = supabase
       .channel(`ticket-${ticketCode}`)
@@ -689,6 +712,7 @@ function InStoreRedemption({ dealId }: { dealId: number }) {
           filter: `ticket_code=eq.${ticketCode}`,
         },
         (payload) => {
+          if (!activeRef.current) return;
           const next = payload.new as { redeemed_at?: string | null };
           if (next?.redeemed_at) {
             setAlreadyRedeemed(true);
@@ -698,13 +722,14 @@ function InStoreRedemption({ dealId }: { dealId: number }) {
       )
       .subscribe();
 
-      const pollId = setInterval(() => {
+    const pollId = setInterval(() => {
       void (async () => {
         const { data: rows } = await supabase
           .from("student_redemption_tickets")
           .select("redeemed_at")
           .eq("ticket_code", ticketCode)
           .limit(1);
+        if (!activeRef.current) return;
         const data = (Array.isArray(rows) ? rows[0] : rows) as
           | { redeemed_at?: string | null }
           | null
@@ -721,9 +746,7 @@ function InStoreRedemption({ dealId }: { dealId: number }) {
       void supabase.removeChannel(channel);
       clearInterval(pollId);
     };
-  }, [ticketCode]);
-
-  const expired = Boolean(ticketCode && !alreadyRedeemed && secondsLeft <= 0);
+  }, [ticketCode, alreadyRedeemed, expired]);
   const progress = useMemo(() => {
     if (!ticketCode || alreadyRedeemed || !expiresAt) return 0;
     const remainingMs = Math.max(0, expiresAt.getTime() - Date.now());

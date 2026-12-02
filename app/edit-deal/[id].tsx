@@ -107,6 +107,7 @@ export default function EditDealScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   const offerPayload = useMemo(() => offerColumnPayload(offer), [offer]);
   const offerPreview = offerPayload.discount;
@@ -261,7 +262,7 @@ export default function EditDealScreen() {
     return () => {
       active = false;
     };
-  }, [dealId, brandId, brandName, brandLoading, brandError, user]);
+  }, [dealId, brandId, brandName, brandLoading, brandError, user, retryCount]);
 
   const handleOfferTypeChange = useCallback((next: DealOfferType) => {
     setOffer((current) => offerTypeChange(current, next));
@@ -449,6 +450,23 @@ export default function EditDealScreen() {
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} size="large" />
         <Text style={styles.loadingText}>Loading offer editor…</Text>
+      </View>
+    );
+  }
+
+  if (!hydrated && error) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.error}>{error}</Text>
+        <Button
+          label="Try again"
+          onPress={() => {
+            setIsLoading(true);
+            setError(null);
+            setRetryCount((count) => count + 1);
+          }}
+        />
+        <Button label="Go back" variant="secondary" onPress={() => router.back()} />
       </View>
     );
   }

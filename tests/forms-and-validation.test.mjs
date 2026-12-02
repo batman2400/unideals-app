@@ -20,6 +20,7 @@ import {
   validateSchedule,
 } from "@/lib/dealForm";
 import {
+  buildMailtoUrl,
   needsBrandName,
   parseInquiryType,
   validateInquiry,
@@ -131,6 +132,14 @@ describe("brandForm, inquiryForm, passwordPolicy, and rejectReasons", () => {
       "Custom Niche",
     );
     assert.match(validateBrandProfile({ name: "  " }) ?? "", /required/);
+    assert.match(
+      validateBrandProfile({ name: "UniCafe", websiteUrl: "javascript:alert(1)" }) ?? "",
+      /valid http\(s\)/i,
+    );
+    assert.equal(
+      validateBrandProfile({ name: "UniCafe", websiteUrl: "https://unicafe.lk" }),
+      null,
+    );
     assert.equal(validateBrandProfile({ name: "UniCafe" }), null);
 
     assert.equal(isDuplicateBrandName({ code: "23505" }), true);
@@ -176,6 +185,15 @@ describe("brandForm, inquiryForm, passwordPolicy, and rejectReasons", () => {
         brandName: "",
         message: "Need help",
       }),
+      null,
+    );
+
+    assert.equal(
+      buildMailtoUrl("asha@example.com", "Re: Help\r\nBcc: evil@attacker.com"),
+      "mailto:asha%40example.com?subject=Re%3A%20Help%20Bcc%3A%20evil%40attacker.com",
+    );
+    assert.equal(
+      buildMailtoUrl("asha@example.com?bcc=evil@attacker.com", "Hi"),
       null,
     );
   });

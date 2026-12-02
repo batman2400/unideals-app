@@ -6,16 +6,16 @@ Dynamic route directory rendering individual deal details, verification walls, a
 
 | File / dir | Purpose |
 | --- | --- |
-| `[id].tsx` | `DealDetailScreen` plus local `ScheduleWall` (expired/coming-soon gate), `VerificationWall` (student verification gate), `OnlineRedemption`, and `InStoreRedemption` components. |
+| `[id].tsx` | `DealDetailScreen` plus local `ScheduleWall` (expired/coming-soon gate), `VerificationWall` (student verification gate), `ClosedHoursWall` (Colombo off-peak gate), `OnlineRedemption`, and `InStoreRedemption` components. |
 
 ## Key behaviors / dependencies
 
 - Auth & access gating: reads `isAuthenticated`, `isVerified`, `role`, `user`, and `isVerificationExpired` from `useAuth()` (`@/context/AuthContext`), `usePartnerBrand(role === "partner" ? user?.id : null)`, and `useStudentVerificationRequest(user?.id, ...)`.
 - Data hooks: `useDeal(id || undefined, accessKey)` (`@/lib/useDeals`) keyed on auth/role/verification state, and `useSavedDeals()` (`@/lib/useSavedDeals`).
 - Supabase RPCs & Realtime:
-  - `OnlineRedemption` calls `supabase.rpc("reveal_online_deal_code", { target_deal_id })` (via `withTimeout` with `REQUEST_TIMEOUT_MS`) and `supabase.rpc("log_online_code_event", { target_deal_id, target_event_type })` for `"copy"` and `"click_through"`.
-  - `InStoreRedemption` calls `supabase.rpc("generate_instore_ticket", { target_deal_id, ticket_duration_minutes: TICKET_DURATION_MINUTES })` and monitors the issued ticket's `redeemed_at` column on `student_redemption_tickets` via Supabase Realtime (`postgres_changes` channel `ticket-${ticketCode}`) plus a fallback poll.
-- UI & helpers: `react-native-qrcode-svg` (`QRCode` encoding `${TICKET_URI_PREFIX}${ticketCode}`, i.e. `unideals://ticket/<code>`), `expo-clipboard`, `expo-image`, `Button`, `SaveDealButton`, `LocationRow`, `brandHubPath`, `isRedundantDealCopy` (`@/lib/dealForm`), `eventTiming` helpers, `asHttpUrl`, and `asRouteId`.
+  - `OnlineRedemption` calls `supabase.rpc("reveal_online_deal_code", { target_deal_id })` (via `withTimeout` with `REQUEST_TIMEOUT_MS`, guarded by `activeRef` and cleaning up `copyTimerRef` on unmount) and `supabase.rpc("log_online_code_event", { target_deal_id, target_event_type })` for `"copy"` and `"click_through"`.
+  - `InStoreRedemption` calls `supabase.rpc("generate_instore_ticket", { target_deal_id, ticket_duration_minutes: TICKET_DURATION_MINUTES })` and monitors `redeemed_at` on `student_redemption_tickets` via Supabase Realtime + 3 s poll until `alreadyRedeemed || expired`.
+- UI & helpers: `DetailLayout` (`DetailScreen`, `HeroFrame`, `DetailBody`, `DetailCard`, `DetailHeading`, `MetaPill`, `IconWell`), `CoverImage`, `SaveDealButton`, `DealStatusChip`, `LocationRow`, `react-native-qrcode-svg`, `expo-clipboard`, `@/lib/dealForm` (`fullOfferTerms`, `isOfferWindowOpen`, `nextOfferWindowLabel`, `isRedundantDealCopy`), `eventTiming`, `asHttpUrl`, and `asRouteId`.
 - Navigation: pushes `brandHubPath(deal.brand)`, `/profile` from `VerificationWall`, and `/contact` (`type: "support"`) from `"Report this deal"`.
 
 ## Conventions / gotchas

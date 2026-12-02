@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { REQUEST_TIMEOUT_MS, withTimeout } from "@/lib/withTimeout";
@@ -30,8 +30,11 @@ export function useStudentVerificationRequest(
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const activeRef = useRef(true);
+  const requestIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     if (!userId || !enabled) {
       setRequest(null);
       setError(null);
@@ -52,6 +55,7 @@ export function useStudentVerificationRequest(
         REQUEST_TIMEOUT_MS,
         "Could not load your verification status.",
       );
+      if (!activeRef.current || requestId !== requestIdRef.current) return;
 
       if (queryError) {
         setError(
@@ -74,16 +78,23 @@ export function useStudentVerificationRequest(
           : null,
       );
     } catch (caught) {
+      if (!activeRef.current || requestId !== requestIdRef.current) return;
       setError(
         toErrorMessage(caught, "Could not load your verification status."),
       );
     } finally {
-      setIsLoading(false);
+      if (activeRef.current && requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [userId, enabled]);
 
   useEffect(() => {
+    activeRef.current = true;
     void refresh();
+    return () => {
+      activeRef.current = false;
+    };
   }, [refresh]);
 
   return {

@@ -1,7 +1,13 @@
 import type { TextInputInstance } from "react-native";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import {
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useRouter,
+  type Href,
+} from "expo-router";
 import { ChevronLeft, Search } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -36,7 +42,7 @@ import {
   partitionEvents,
   splitLiveEvents,
 } from "@/lib/eventTiming";
-import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
+import { dismissKeyboard } from "@/lib/autofillKeyboard";
 import { SEARCH_FIELD_HEIGHT, tabBarListBottomPadding } from "@/lib/tabBar";
 import {
   filterDealBrands,
@@ -52,6 +58,14 @@ import { PerkCard } from "@/components/PerkCard";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 import type { CampusEvent, Deal } from "@/types/database";
+
+const SEARCH_SCOPE_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: "deals", label: "Deals" },
+  { value: "events", label: "Events" },
+  { value: "brands", label: "Brands" },
+  { value: "perks", label: "Perks" },
+] as const;
 
 type SearchItem =
   | { kind: "header"; id: string; title: string }
@@ -94,6 +108,7 @@ export default function SearchScreen() {
     perks,
     isLoading: perksLoading,
     isRefreshing: perksRefreshing,
+    error: perksError,
     refresh: refreshPerks,
   } = useStudentPerks();
 
@@ -112,12 +127,14 @@ export default function SearchScreen() {
     if (raw !== undefined) setQuery(raw);
   }, [params.q]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      inputRef.current?.focus();
-    }, 60);
-    return () => clearTimeout(timer);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 60);
+      return () => clearTimeout(timer);
+    }, []),
+  );
 
   const { live: liveDeals, comingSoon: comingSoonDeals } = useMemo(
     () => partitionDeals(deals),
@@ -219,12 +236,72 @@ export default function SearchScreen() {
     return next;
   }, [brands, dealPool, eventPool, perks, query, scope]);
 
-  const keyboardInset = useKeyboardInset();
+  const isFocused = useIsFocused();
+  const keyboardInset = useKeyboardInset(isFocused);
   const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0);
   const isLoading =
     dealsLoading || eventsLoading || (scope === "perks" && perksLoading);
   const isRefreshing = dealsRefreshing || eventsRefreshing || perksRefreshing;
-  const error = dealsError || eventsError;
+  const error =
+    dealsError ||
+    eventsError ||
+    (scope === "perks" || scope === "all" ? perksError : null);
+
+  const handleOpenBrand = useCallback(
+    (brand: DealBrandSummary) =>
+      router.push(brandHubPath(brand.name) as Href),
+    [router],
+  );
+  const handleOpenDeal = useCallback(
+    (deal: Deal) => router.push(dealPath(deal.id)),
+    [router],
+  );
+  const handleOpenEvent = useCallback(
+    (event: CampusEvent) => router.push(eventPath(event.id)),
+    [router],
+  );
+
+  const renderSearchItem = useCallback(
+    ({ item }: { item: SearchItem }) => {
+      if (item.kind === "header") {
+        return <Text style={styles.sectionTitle}>{item.title}</Text>;
+      }
+      if (item.kind === "brand") {
+        return (
+          <BrandResultRow brand={item.brand} onPress={handleOpenBrand} />
+        );
+      }
+      if (item.kind === "perk") {
+        return (
+          <PerkCard
+            perk={item.perk}
+            onPress={() => router.push(perkPath(item.perk.id))}
+          />
+        );
+      }
+      if (item.kind === "deal") {
+        return (
+          <DealCard
+            deal={item.deal}
+            saved={savedIds.has(item.deal.id)}
+            saveDisabled={savedLoading}
+            onToggleSave={toggleSave}
+            onPress={handleOpenDeal}
+          />
+        );
+      }
+      return <EventCard event={item.event} onPress={handleOpenEvent} />;
+    },
+    [
+      handleOpenBrand,
+      handleOpenDeal,
+      handleOpenEvent,
+      router,
+      savedIds,
+      savedLoading,
+      toggleSave,
+    ],
+  );
 
   return (
     <View style={styles.root}>
@@ -256,10 +333,7 @@ export default function SearchScreen() {
             }
             placeholderTextColor={colors.inverseOnSurface}
             value={query}
-            onChangeText={(text) => {
-              noteAutofillChange(query, text, "query");
-              setQuery(text);
-            }}
+            onChangeText={setQuery}
             autoCapitalize="none"
             autoCorrect={false}
             autoFocus={false}
@@ -291,13 +365,7 @@ export default function SearchScreen() {
               setScope(next);
               router.setParams({ scope: next });
             }}
-            options={[
-              { value: "all", label: "All" },
-              { value: "deals", label: "Deals" },
-              { value: "events", label: "Events" },
-              { value: "brands", label: "Brands" },
-              { value: "perks", label: "Perks" },
-            ]}
+            options={SEARCH_SCOPE_OPTIONS}
           />
         </View>
 
@@ -335,46 +403,7 @@ export default function SearchScreen() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) => {
-            if (item.kind === "header") {
-              return <Text style={styles.sectionTitle}>{item.title}</Text>;
-            }
-            if (item.kind === "brand") {
-              return (
-                <BrandResultRow
-                  brand={item.brand}
-                  onPress={(brand) =>
-                    router.push(brandHubPath(brand.name) as Href)
-                  }
-                />
-              );
-            }
-            if (item.kind === "perk") {
-              return (
-                <PerkCard
-                  perk={item.perk}
-                  onPress={() => router.push(perkPath(item.perk.id))}
-                />
-              );
-            }
-            if (item.kind === "deal") {
-              return (
-                <DealCard
-                  deal={item.deal}
-                  saved={savedIds.has(item.deal.id)}
-                  saveDisabled={savedLoading}
-                  onToggleSave={toggleSave}
-                  onPress={(deal) => router.push(dealPath(deal.id))}
-                />
-              );
-            }
-            return (
-              <EventCard
-                event={item.event}
-                onPress={(event) => router.push(eventPath(event.id))}
-              />
-            );
-          }}
+          renderItem={renderSearchItem}
           ListHeaderComponent={
             error ? (
               <View style={styles.errorBlock}>

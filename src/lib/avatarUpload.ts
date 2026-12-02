@@ -4,7 +4,10 @@
  */
 import { prepareImageForUpload } from "@/lib/compressImage";
 import { supabase, toErrorMessage } from "@/lib/supabase";
-import { uploadLocalFile } from "@/lib/uploadLocalFile";
+import {
+  assertValidUploadUserId,
+  uploadLocalFile,
+} from "@/lib/uploadLocalFile";
 import { REQUEST_TIMEOUT_MS, withTimeout } from "@/lib/withTimeout";
 
 export const AVATARS_BUCKET = "avatars";
@@ -25,9 +28,10 @@ export interface UploadAvatarResult {
 export async function uploadAvatar(
   input: UploadAvatarInput,
 ): Promise<UploadAvatarResult> {
-  if (!input.userId) {
-    throw new Error("You must be signed in to upload an avatar.");
-  }
+  const userId = assertValidUploadUserId(
+    input.userId,
+    "You must be signed in to upload an avatar.",
+  );
 
   const prepared = await prepareImageForUpload({
     uri: input.uri,
@@ -42,7 +46,7 @@ export async function uploadAvatar(
     throw new Error("Please upload a JPEG, PNG, or WEBP image.");
   }
 
-  const filePath = `${input.userId}/avatar`;
+  const filePath = `${userId}/avatar`;
 
   await uploadLocalFile({
     bucket: AVATARS_BUCKET,

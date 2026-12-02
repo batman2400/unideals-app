@@ -14,6 +14,7 @@ import {
 } from "react-native";
 
 import { showDialog } from "@/lib/appDialog";
+import { officialHttpsUrl } from "@/lib/studentPerks";
 
 import {
   requestKeyboardScroll,
@@ -55,18 +56,23 @@ function ProofThumb({
   uri: string | null;
   label: string;
 }) {
+  const safeUri = uri ? officialHttpsUrl(uri) : null;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`View ${label}`}
-      disabled={!uri}
+      disabled={!safeUri}
       onPress={() => {
-        if (uri) void Linking.openURL(uri);
+        if (safeUri) void Linking.openURL(safeUri).catch(() => {});
       }}
       style={styles.proofWrap}
     >
-      {uri ? (
-        <Image source={{ uri }} style={styles.proofImage} contentFit="cover" />
+      {safeUri ? (
+        <Image
+          source={{ uri: safeUri }}
+          style={styles.proofImage}
+          contentFit="cover"
+        />
       ) : (
         <View style={styles.proofPlaceholder}>
           <Text style={styles.proofPlaceholderText}>{label} unavailable</Text>

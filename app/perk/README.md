@@ -11,7 +11,7 @@ Dynamic route directory rendering detail pages for curated global student perks 
 ## Key behaviors / dependencies
 
 - Route params & data hook: extracts `id` via `useLocalSearchParams` (taking `id[0]` if array) and fetches data via `useStudentPerk(perkId)` (`@/lib/useStudentPerks`).
-- Helpers & components: `formatVerifiedOn`, `officialHttpsUrl`, `perkDisclaimer` (`@/lib/studentPerks`), `Button`, `PerkLogo` (`@/components/`), `Linking` from `react-native`, and `react-native-safe-area-context`.
+- Helpers & components: `formatVerifiedOn`, `officialHttpsUrl`, `perkDisclaimer` (`@/lib/studentPerks`), `DetailLayout`, `Button`, `PerkLogo` (`@/components/`), `Linking` from `react-native`, and `react-native-safe-area-context`.
 
 ## Conventions / gotchas
 

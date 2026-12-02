@@ -36,6 +36,7 @@ import {
 } from "react";
 
 import {
+  clearLastAuthDeepLink,
   getOAuthRedirectUrl,
   getPasswordResetRedirectUrl,
 } from "@/lib/authDeepLink";
@@ -566,6 +567,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ignoreSessionRestoreRef.current = true;
     sessionUserIdRef.current = null;
     roleRequestIdRef.current += 1;
+    clearLastAuthDeepLink();
     clearPersistedSession();
     setSession(null);
     setRole(null);
@@ -579,6 +581,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async (): Promise<AuthResult> => {
+    clearLastAuthDeepLink();
     // Push removal needs the session. Cap it so a request stuck after the
     // app was backgrounded cannot hold the sign-out button on "Signing out…".
     await withTimeout(

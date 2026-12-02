@@ -7,7 +7,10 @@ import {
   prepareImageForUpload,
 } from "@/lib/compressImage";
 import { supabase } from "@/lib/supabase";
-import { uploadLocalFile } from "@/lib/uploadLocalFile";
+import {
+  assertValidUploadUserId,
+  uploadLocalFile,
+} from "@/lib/uploadLocalFile";
 
 export const EVENT_IMAGES_BUCKET = "event-images";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -31,6 +34,10 @@ export interface UploadEventImageResult {
 export async function uploadEventImage(
   input: UploadEventImageInput,
 ): Promise<UploadEventImageResult> {
+  const userId = assertValidUploadUserId(
+    input.userId,
+    "You must be signed in to upload an event image.",
+  );
   const prepared = await prepareImageForUpload({
     uri: input.uri,
     mimeType: input.mimeType,
@@ -41,7 +48,7 @@ export async function uploadEventImage(
 
   const ext = extensionForMime(prepared.mimeType);
   // Must be `{userId}/...` — storage RLS checks foldername(name)[1] = auth.uid()
-  const filePath = `${input.userId}/${Date.now()}-${randomSuffix()}.${ext}`;
+  const filePath = `${userId}/${Date.now()}-${randomSuffix()}.${ext}`;
 
   await uploadLocalFile({
     bucket: EVENT_IMAGES_BUCKET,

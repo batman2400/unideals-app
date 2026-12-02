@@ -10,6 +10,7 @@ const MOCKS_DIR = path.join(TESTS_DIR, "mocks");
 const MOCK_MAP = new Map([
   ["react-native", path.join(MOCKS_DIR, "react-native.mjs")],
   ["expo-linking", path.join(MOCKS_DIR, "expo-linking.mjs")],
+  ["expo-crypto", path.join(MOCKS_DIR, "expo-crypto.mjs")],
   ["expo-constants", path.join(MOCKS_DIR, "expo-constants.mjs")],
   ["expo-router", path.join(MOCKS_DIR, "expo-router.mjs")],
   ["expo-secure-store", path.join(MOCKS_DIR, "expo-secure-store.mjs")],

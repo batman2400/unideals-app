@@ -39,6 +39,14 @@ describe("structured offer labels and dealTagline", () => {
       withoutTrailingDiscount("Summer Special | 20 % OFF", "20% OFF"),
       "Summer Special",
     );
+    assert.equal(
+      withoutTrailingDiscount("Winter Deal | 20% OFF!", "20% OFF"),
+      "Winter Deal",
+    );
+    assert.equal(
+      withoutTrailingDiscount("Lunch Combo - 15% OFF", "15% OFF"),
+      "Lunch Combo",
+    );
     assert.equal(titleIncludesDiscount("20% OFF", "20 % OFF"), true);
     assert.equal(titleIncludesDiscount("Weekend 20% OFF", "20% OFF"), true);
     assert.equal(titleIncludesDiscount("Weekend Meal", "20% OFF"), false);

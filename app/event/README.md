@@ -11,7 +11,7 @@ Dynamic route directory rendering campus event detail views and external registr
 ## Key behaviors / dependencies
 
 - Route params & data hook: extracts `id` via `useLocalSearchParams` + `asRouteId` (`@/lib/routeParams`) and loads the event with `useEvent(id)` (`@/lib/useEvents`).
-- Helpers & components: `formatEventWhen`, `formatLaunchDate`, `isComingSoonEvent` (`@/lib/eventTiming`), `asHttpUrl` (`@/lib/httpUrl`), `Button`, `LocationRow` (`@/components/`), `expo-image`, `expo-linking`, and `react-native-safe-area-context`.
+- Helpers & components: `formatEventWhen`, `formatLaunchDate`, `isComingSoonEvent` (`@/lib/eventTiming`), `asHttpUrl` (`@/lib/httpUrl`), `DetailLayout`, `CoverImage`, `GlassSurface`, `Button`, `LocationRow` (`@/components/`), `expo-linking` (guarded with `.catch`), and `react-native-safe-area-context`.
 
 ## Conventions / gotchas
 

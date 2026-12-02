@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
+import { dismissKeyboard } from "@/lib/autofillKeyboard";
 
 import { TAB_BAR_OUTER_HEIGHT, floatingTabBarBottomOffset } from "@/lib/tabBar";
 import {
@@ -160,10 +160,7 @@ export function UniversityPicker({
                 placeholderTextColor={colors.inverseOnSurface}
                 style={styles.searchInput}
                 value={query}
-                onChangeText={(text) => {
-                  noteAutofillChange(query, text, "query");
-                  setQuery(text);
-                }}
+                onChangeText={setQuery}
                 returnKeyType="search"
                 blurOnSubmit
                 onSubmitEditing={dismissKeyboard}

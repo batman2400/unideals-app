@@ -16,8 +16,8 @@ Screen-level composite views shared across role-specific Expo Router route wrapp
   - Derives `passStatus` as `"verified"`, `"pending"`, `"expired"`, or `"unverified"` and shows `VerificationPanel` only when `extraSections === undefined`, `role === "student"`, and `(!isVerified || isVerificationExpiringSoon)`.
   - Loads verification request status via `useStudentVerificationRequest(user?.id, showVerification)` (`@/lib/useVerificationRequest`) and brand application status via `useBrandApplication(role === "student" ? user?.id : null)` (`@/lib/useBrandApplication`).
 - **Navigation & settings**: Uses `useRouter()` (`expo-router`) to push `/edit-profile`, `/become-partner` (students), `/partner/brand` (partners), `/saved`, `/help`, `/contact`, `/terms`, and `/privacy`.
-- **Account deletion & sign-out**: Confirms sign-out and account deletion via React Native `Alert.alert`; account deletion calls `deleteOwnAccount()` (`@/lib/deleteAccount`) and then `signOut()`.
-- **Scroll & keyboard chrome**: Renders an `Animated.ScrollView` wired to `useTabBarCollapseScrollHandler()` (`@/context/TabBarMotionContext`), `useKeyboardScroll(scrollRef)` (`@/components/KeyboardForm`), and `floatingTabBarScrollPadding(insets.bottom)` (`@/lib/tabBar`).
+- **Account deletion & sign-out**: Confirms sign-out and account deletion via `showDialog` (`@/lib/appDialog` / `AppDialogHost`); account deletion calls `deleteOwnAccount()` (`@/lib/deleteAccount`) and then `signOut()`.
+- **Scroll & keyboard chrome**: Uses `ScrollView` with `useTabBarScreenInset` (`@/context/TabBarMotionContext`), `GlassBackdrop`, `useKeyboardScroll(scrollRef, isFocused)` (`@/components/KeyboardForm` gated via `useIsFocused()`), and `tabBarListBottomPadding(insets.bottom)` (`@/lib/tabBar`).
 
 ## Conventions / gotchas
 

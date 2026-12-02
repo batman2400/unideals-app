@@ -144,7 +144,14 @@ export function useSavedDealCatalog(savedIds: Set<number>): UseDealsResult {
   );
 
   useEffect(() => {
-    if (publicList.isLoading) return;
+    if (publicList.isLoading || publicList.error) {
+      if (publicList.error) {
+        setExtraDeals([]);
+        setExtraError(null);
+        setExtraLoading(false);
+      }
+      return;
+    }
 
     if (!missingKey) {
       setExtraDeals([]);
@@ -158,27 +165,33 @@ export function useSavedDealCatalog(savedIds: Set<number>): UseDealsResult {
     setExtraLoading(true);
 
     void (async () => {
-      const results = await Promise.all(
-        ids.map(async (id) => {
-          try {
-            const { data, error: rpcError } = await withTimeout(
-              supabase.rpc("get_public_deal_by_id", { target_deal_id: id }),
-              REQUEST_TIMEOUT_MS,
-              "Could not load deals. Check your connection and try again.",
-            );
-            if (rpcError) {
+      const results: { deal: Deal | null; failed: boolean }[] = [];
+      for (let i = 0; i < ids.length; i += 6) {
+        if (cancelled) return;
+        const batch = ids.slice(i, i + 6);
+        const batchResults = await Promise.all(
+          batch.map(async (id) => {
+            try {
+              const { data, error: rpcError } = await withTimeout(
+                supabase.rpc("get_public_deal_by_id", { target_deal_id: id }),
+                REQUEST_TIMEOUT_MS,
+                "Could not load deals. Check your connection and try again.",
+              );
+              if (rpcError) {
+                return { deal: null as Deal | null, failed: true };
+              }
+              const row = (Array.isArray(data) ? data[0] : data) as
+                | PublicDealRow
+                | null
+                | undefined;
+              return { deal: row ? mapDeal(row) : null, failed: false };
+            } catch {
               return { deal: null as Deal | null, failed: true };
             }
-            const row = (Array.isArray(data) ? data[0] : data) as
-              | PublicDealRow
-              | null
-              | undefined;
-            return { deal: row ? mapDeal(row) : null, failed: false };
-          } catch {
-            return { deal: null as Deal | null, failed: true };
-          }
-        }),
-      );
+          }),
+        );
+        results.push(...batchResults);
+      }
 
       if (cancelled) return;
 
@@ -200,7 +213,7 @@ export function useSavedDealCatalog(savedIds: Set<number>): UseDealsResult {
     return () => {
       cancelled = true;
     };
-  }, [missingKey, publicList.isLoading, extraNonce]);
+  }, [missingKey, publicList.isLoading, publicList.error, extraNonce]);
 
   const deals = useMemo(() => {
     const extrasById = new Map(extraDeals.map((deal) => [deal.id, deal]));
@@ -214,16 +227,18 @@ export function useSavedDealCatalog(savedIds: Set<number>): UseDealsResult {
       });
   }, [savedIdList, publicById, extraDeals]);
 
+  const refresh = useCallback(async () => {
+    await publicList.refresh();
+    extraNonceRef.current += 1;
+    setExtraNonce(extraNonceRef.current);
+  }, [publicList.refresh]);
+
   return {
     deals,
     isLoading: publicList.isLoading || extraLoading,
     isRefreshing: publicList.isRefreshing,
     error: publicList.error ?? extraError,
-    refresh: async () => {
-      await publicList.refresh();
-      extraNonceRef.current += 1;
-      setExtraNonce(extraNonceRef.current);
-    },
+    refresh,
   };
 }
 

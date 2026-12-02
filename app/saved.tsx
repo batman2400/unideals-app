@@ -1,6 +1,6 @@
 import { useRouter, type Href } from "expo-router";
 import { Bookmark } from "lucide-react-native";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -17,6 +17,7 @@ import { dealPath } from "@/lib/routeParams";
 import { useSavedDealCatalog } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { colors, spacing } from "@/theme";
+import type { Deal } from "@/types/database";
 
 export default function SavedDealsScreen() {
   const router = useRouter();
@@ -27,10 +28,31 @@ export default function SavedDealsScreen() {
 
   const hiddenCount = Math.max(0, savedIds.size - deals.length);
   const isLoading = dealsLoading || savedLoading;
+  const combinedError = [error, savedError].filter(Boolean).join(" ") || null;
 
   const emptyUnavailable = useMemo(
-    () => savedIds.size > 0 && deals.length === 0,
-    [savedIds.size, deals.length],
+    () => !combinedError && savedIds.size > 0 && deals.length === 0,
+    [combinedError, savedIds.size, deals.length],
+  );
+
+  const handleOpenDeal = useCallback(
+    (deal: Deal) => {
+      router.push(dealPath(deal.id));
+    },
+    [router],
+  );
+
+  const renderDealItem = useCallback(
+    ({ item }: { item: Deal }) => (
+      <DealCard
+        deal={item}
+        saved={savedIds.has(item.id)}
+        saveDisabled={savedLoading}
+        onToggleSave={toggleSave}
+        onPress={handleOpenDeal}
+      />
+    ),
+    [savedIds, savedLoading, toggleSave, handleOpenDeal],
   );
 
   return (
@@ -55,20 +77,10 @@ export default function SavedDealsScreen() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) => (
-            <DealCard
-              deal={item}
-              saved={savedIds.has(item.id)}
-              saveDisabled={savedLoading}
-              onToggleSave={toggleSave}
-              onPress={(deal) => router.push(dealPath(deal.id))}
-            />
-          )}
+          renderItem={renderDealItem}
           ListHeaderComponent={
-            error || savedError ? (
-              <Text style={styles.errorText}>
-                {[error, savedError].filter(Boolean).join(" ")}
-              </Text>
+            combinedError ? (
+              <Text style={styles.errorText}>{combinedError}</Text>
             ) : undefined
           }
           ListFooterComponent={
@@ -81,13 +93,19 @@ export default function SavedDealsScreen() {
             ) : undefined
           }
           ListEmptyComponent={
-            savedError ? (
+            combinedError ? (
               <EmptyState
                 icon={<Bookmark color={colors.primary} size={28} />}
                 title="Could not load saved deals"
-                body={savedError}
+                body={combinedError}
               >
-                <Button label="Retry" onPress={() => void refreshSaved()} />
+                <Button
+                  label="Retry"
+                  onPress={() => {
+                    void refreshSaved();
+                    void refresh();
+                  }}
+                />
               </EmptyState>
             ) : emptyUnavailable ? (
               <EmptyState

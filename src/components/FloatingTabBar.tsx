@@ -9,14 +9,13 @@ import {
 } from "react-native";
 import Animated, {
   interpolate,
-  useAnimatedReaction,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { scheduleOnRN } from "react-native-worklets";
 
 import { FloatingTabBarBackground } from "@/components/FloatingTabBarBackground";
 import { SearchChip } from "@/components/SearchChip";
@@ -64,7 +63,6 @@ export function FloatingTabBar({
   const focusedName = state.routes[state.index]?.name ?? "index";
   const onSearch = focusedName === "search";
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const [barHidden, setBarHidden] = useState(false);
   const keyboardWasOpen = useRef(false);
   const keyboardVisible = useSharedValue(0);
 
@@ -100,8 +98,7 @@ export function FloatingTabBar({
   }, []);
 
   useEffect(() => {
-    const hideForKeyboard = onSearch && keyboardOpen;
-    keyboardVisible.value = withTiming(hideForKeyboard ? 1 : 0, {
+    keyboardVisible.value = withTiming(keyboardOpen ? 1 : 0, {
       duration: 180,
     });
     // Closing the keyboard returns the pill. A list the user had scrolled
@@ -120,20 +117,17 @@ export function FloatingTabBar({
     keyboardOpen,
     keyboardVisible,
     lastScrollY,
-    onSearch,
   ]);
 
   const hideDistance =
     TAB_BAR_OUTER_HEIGHT + floatingTabBarBottomOffset(insets.bottom) + 16;
 
-  useAnimatedReaction(
-    () => collapsed.value > 0.6 || keyboardVisible.value > 0.6,
-    (hidden, previous) => {
-      if (hidden !== previous) {
-        scheduleOnRN(setBarHidden, hidden);
-      }
-    },
-  );
+  const wrapAnimatedProps = useAnimatedProps(() => {
+    const hidden = collapsed.value > 0.6 || keyboardVisible.value > 0.6;
+    return {
+      pointerEvents: (hidden ? "none" : "box-none") as "none" | "box-none",
+    };
+  });
 
   const wrapStyle = useAnimatedStyle(() => {
     const hidden = Math.max(keyboardVisible.value, collapsed.value);
@@ -162,7 +156,7 @@ export function FloatingTabBar({
 
   return (
     <Animated.View
-      pointerEvents={barHidden || (onSearch && keyboardOpen) ? "none" : "box-none"}
+      animatedProps={wrapAnimatedProps}
       style={[
         styles.wrap,
         {

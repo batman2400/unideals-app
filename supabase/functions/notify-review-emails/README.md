@@ -10,11 +10,11 @@ Edge Function that notifies admins when manual student IDs or brand applications
 
 ## Key behaviors / dependencies
 
-- **Auth & validation**: Requires `POST` (`405` otherwise), decoded JWT `role === "service_role"` (`403` otherwise), and valid JSON `{ type, table, schema, record, old_record }` (`400` otherwise).
-- **Environment variables**: Requires `RESEND_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` (`500` if any are empty); optionally reads `ADMIN_NOTIFY_EMAIL` (defaults to `unideals.lk@gmail.com`).
-- **Email delivery**: Posts HTML emails to `https://api.resend.com/emails` from `Uni Deals <support@updates.unideals.co>` with `reply_to: unideals.lk@gmail.com` (returns `502` on Resend failure).
-- **Applicant lookup**: Resolves applicant email and `user_metadata.full_name` via `supabase.auth.admin.getUserById(userId)` (falling back to `record.contact_email` on `manual_verifications`), returning `200 { ok: true, skipped: true, reason: "no_email" }` if absent.
-- **Push delivery & cleanup**: Queries `public.push_tokens` by `user_id`, sends Expo pushes (`channelId: "deals-events"`, `body` clipped to 160 characters, `data.type` set to `"verification"` or `"brand_application"`), and deletes tokens whose ticket reports `DeviceNotRegistered`.
+- **Auth & validation**: Requires `POST` (`405` otherwise), constant-time Bearer token matching `SUPABASE_SERVICE_ROLE_KEY` (or optional `x-webhook-secret` matching `WEBHOOK_SECRET`, `403` otherwise), and valid JSON `{ type, table, schema, record, old_record }` (`400` otherwise).
+- **Environment variables**: Requires `RESEND_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` (`500` if any are empty); optionally reads `ADMIN_NOTIFY_EMAIL` (defaults to `unideals.lk@gmail.com`) and `WEBHOOK_SECRET`.
+- **Email delivery**: Posts HTML emails to `https://api.resend.com/emails` (8 s timeout, CR/LF stripped from `subject` via `sanitizeHeader`) from `Uni Deals <support@updates.unideals.co>` with `reply_to: unideals.lk@gmail.com`.
+- **Applicant lookup**: Resolves applicant email and `user_metadata.full_name` via `supabase.auth.admin.getUserById(userId)` (falling back to `record.contact_email` on `manual_verifications`); when email is missing, still dispatches user push notifications.
+- **Push delivery & cleanup**: Queries `public.push_tokens` by `user_id`, sends Expo pushes in 100-item chunks (`AbortSignal.timeout(8000)`, `channelId: "deals-events"`, `body` clipped to 160 characters, `data.type` set to `"verification"` or `"brand_application"`), and deletes `DeviceNotRegistered` tokens in 100-item chunks.
 - **`manual_verifications` transitions**:
   - `method === "manual"` entering `status = "pending"` (`INSERT` or `UPDATE` from non-`pending`): emails `ADMIN_NOTIFY_EMAIL` (default `unideals.lk@gmail.com`) with institution, type, student ID, and contact email.
   - `UPDATE` with `method === "manual"` transitioning to `status = "approved"` (`user_id` required): emails and pushes applicant (`"Student ID verified"`).
@@ -28,7 +28,7 @@ Edge Function that notifies admins when manual student IDs or brand applications
 
 - On `manual_verifications`, pending admin alerts and approval notifications filter for `method === "manual"` (because email OTP self-approves inline), whereas rejection notifications trigger for any `UPDATE` into `"rejected"` regardless of `method` (so admins can reject stalled `email_otp` requests).
 - On `brands`, applicant decision notifications require `old_record.status === "pending"`; updating a brand directly to `"approved"` or `"rejected"` from another status is skipped.
-- Email is sent before push in `emailAndPush`: if Resend fails, the function returns `502` without sending a push; if Resend succeeds and Expo fails, it still returns `200` with `pushError` populated.
+- `emailAndPush` runs email and Expo push delivery in parallel via `Promise.allSettled`: a Resend failure no longer blocks the applicant push alert and only returns `502` if both channels fail (`emailed === false && pushSent === 0`).
 - All interpolated record fields (`institution`, `studentId`, `brandName`, `reason`, etc.) are passed through `escapeHtml` before building the Resend HTML body.
 
 ## Related

@@ -89,32 +89,47 @@ export function VerificationPanel({
     [dbUniversities],
   );
 
+  const activeRef = useRef(true);
   const loadAllowedDomains = useCallback(async () => {
     setDomainsLoading(true);
-    const { data, error } = await supabase
-      .from("allowed_domains")
-      .select("domain, institution_name");
-    if (error) {
-      setDomainsError(
-        toErrorMessage(error, "Could not load the university email list."),
+    try {
+      const { data, error } = await withTimeout(
+        supabase.from("allowed_domains").select("domain, institution_name"),
+        REQUEST_TIMEOUT_MS,
+        "Loading the university list timed out. Please try again.",
       );
-      setDomainsLoading(false);
-      return;
-    }
+      if (!activeRef.current) return;
+      if (error) {
+        setDomainsError(
+          toErrorMessage(error, "Could not load the university email list."),
+        );
+        return;
+      }
 
-    const rows = (data ?? []) as UniversityDomainRow[];
-    setDomainsError(null);
-    setDbUniversities(rows);
-    setAllowedDomains(
-      rows
-        .map((row) => String(row.domain ?? "").trim().toLowerCase())
-        .filter(Boolean),
-    );
-    setDomainsLoading(false);
+      const rows = (data ?? []) as UniversityDomainRow[];
+      setDomainsError(null);
+      setDbUniversities(rows);
+      setAllowedDomains(
+        rows
+          .map((row) => String(row.domain ?? "").trim().toLowerCase())
+          .filter(Boolean),
+      );
+    } catch (caught) {
+      if (!activeRef.current) return;
+      setDomainsError(
+        toErrorMessage(caught, "Could not load the university email list."),
+      );
+    } finally {
+      if (activeRef.current) setDomainsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
+    activeRef.current = true;
     void loadAllowedDomains();
+    return () => {
+      activeRef.current = false;
+    };
   }, [loadAllowedDomains]);
 
   useEffect(() => {

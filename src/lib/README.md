@@ -9,15 +9,15 @@ Data-fetching hooks, Supabase client and native platform adapters, media compres
 | File / dir | Purpose |
 | --- | --- |
 | `supabase.ts` | Configures singleton `supabase` (`@supabase/supabase-js`, PKCE, `detectSessionInUrl: false`), `trackedFetch` socket-resume cancellation, `AppState` auto-refresh hooks, `clearPersistedSession`, `subscribeToAppResume`, `subscribeToRealtimeReady`, and `toErrorMessage` |
-| `polyfillWebCrypto.ts` | Side-effect polyfill (imported first by `supabase.ts`) providing `btoa`, `atob`, `crypto.getRandomValues`, and SHA-256 `crypto.subtle.digest` via `@noble/hashes/sha2.js` for Hermes (React Native's JS engine) PKCE |
-| `secureAuthStorage.ts` | `getAuthStorage()`: chunked (`1800`-char) `expo-secure-store` storage with in-memory hot cache, legacy `AsyncStorage` migration, `4000` ms step timeouts, and `withKeychainLock` serialization on native (falls back to `AsyncStorage` on web) |
+| `polyfillWebCrypto.ts` | Side-effect polyfill (imported first by `supabase.ts`) providing `btoa`, `atob`, `expo-crypto` CSPRNG `getRandomValues` fallback, and SHA-256 `crypto.subtle.digest` via `@noble/hashes/sha2.js` without clobbering existing `globalThis.crypto` members |
+| `secureAuthStorage.ts` | `getAuthStorage()`: chunked (`1800`-char) `expo-secure-store` storage (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), fail-closed chunk reads, in-memory hot cache, legacy `AsyncStorage` migration, no plaintext `AsyncStorage` fallback on Keychain write failure, `4000` ms step timeouts, and `withKeychainLock` serialization on native (uses `AsyncStorage` on web) |
 | `keychainLock.ts` | `withKeychainLock`: serializes native Keychain calls with a `6000` ms safety timeout so `expo-secure-store` and `expo-notifications` do not crash iOS 26 with overlapping `SecItemCopyMatching` calls |
 | `requestResume.ts` | `RequestResume`: state machine distinguishing pre-background stale requests from post-resume requests (such as deep-link PKCE exchanges) across `AppState` changes |
 | `withTimeout.ts` | `withTimeout`, `IMAGE_UPLOAD_TIMEOUT_MS` (`45_000`), `SAVE_TIMEOUT_MS` (`30_000`), `REQUEST_TIMEOUT_MS` (`20_000`), `IMAGE_UPLOAD_TIMEOUT_MESSAGE`, and `tookTooLongMessage` |
 | `roleCache.ts` | `AsyncStorage` helpers caching `CachedUserRole` (`unideals.role-cache`) and active password-recovery user ID (`unideals.password-recovery-user`) |
 | `appleAuth.ts` | `isAppleSignInAvailable` and `signInWithApple`: hashes a random nonce with `expo-crypto` SHA-256 for `expo-apple-authentication`, calls `supabase.auth.signInWithIdToken`, and persists `full_name` on first authorization |
 | `googleAuth.ts` | `signInWithGoogle`: starts `supabase.auth.signInWithOAuth` (`skipBrowserRedirect: true`), using `WebBrowser.openAuthSessionAsync` on iOS and `Linking.openURL` on Android |
-| `authDeepLink.ts` | `handleAuthDeepLink`, `retryLastAuthDeepLink`, `getPasswordResetRedirectUrl`, `getOAuthRedirectUrl`: parses query/hash auth links, deduplicates PKCE `code` exchanges, handles hash tokens via `setSession`, and waits on `waitForForegroundConnection` |
+| `authDeepLink.ts` | `handleAuthDeepLink`, `isAllowedAuthDeepLinkUrl`, `retryLastAuthDeepLink`, `clearLastAuthDeepLink`, `getPasswordResetRedirectUrl`, `getOAuthRedirectUrl`: restricts links to `auth/callback` and `reset-password`, performs PKCE-only `code` exchanges (rejecting implicit hash tokens and stale session fallbacks), maps errors to safe messages, and waits on `waitForForegroundConnection` |
 | `passwordPolicy.ts` | `PASSWORD_HINT` and `validatePasswordStrength` (8–72 characters, uppercase + lowercase, at least one digit) |
 | `deleteAccount.ts` | `deleteOwnAccount`: invokes the `delete-account` Supabase Edge Function with the signed-in user's Bearer access token |
 
@@ -34,7 +34,7 @@ Data-fetching hooks, Supabase client and native platform adapters, media compres
 | File / dir | Purpose |
 | --- | --- |
 | `compressImage.ts` | `compressImage`, `prepareImageForUpload`, `resizeToMaxEdge`, `extensionForMime`: resizes via `expo-image-manipulator` (`COMPRESSED_IMAGE_MAX_EDGE = 1600`, `COMPRESSED_IMAGE_QUALITY = 0.88`), converts/measures gallery URIs, and enforces byte/image checks |
-| `uploadLocalFile.ts` | `uploadLocalFile`: reads local URIs as `ArrayBuffer` via `fetch` (`20_000` ms read timeout) for Hermes compatibility and uploads to `supabase.storage` under `IMAGE_UPLOAD_TIMEOUT_MS` |
+| `uploadLocalFile.ts` | `assertValidUploadUserId` (strict UUID guard) and `uploadLocalFile` (reads local URIs as `ArrayBuffer` via `fetch` with a `20_000` ms timeout for Hermes compatibility and uploads to `supabase.storage` under `IMAGE_UPLOAD_TIMEOUT_MS`) |
 | `avatarUpload.ts` | `uploadAvatar`: prepares JPEG/PNG/WEBP (`maxEdge: 1024`), upserts `{userId}/avatar` in `avatars` bucket, and updates `auth.users` `avatar_url` with cache-buster |
 | `brandLogoUpload.ts` | `uploadBrandLogo` (`logos/{brand}-{ts}-{rand}.{ext}`) and `uploadApplicationLogo` (`applications/{userId}/{ts}-{rand}.{ext}`) to the `brand-logos` bucket |
 | `dealImageUpload.ts` | `uploadDealImage`: uploads deal cover images to `deal-images` bucket at `partners/{userId}/{brandSegment}/{ts}-{rand}.{ext}` |
@@ -45,8 +45,8 @@ Data-fetching hooks, Supabase client and native platform adapters, media compres
 
 | File / dir | Purpose |
 | --- | --- |
-| `useDeals.ts` | `useDeals`, `useSavedDealCatalog`, `useDeal`, `rememberDeals`, `rememberedDeal`, `filterDeals`, `uniqueDealBrands`, `filterDealBrands`: fetches `get_public_deals` and `get_public_deal_by_id` RPCs with an in-memory cache and client-side expiry filter |
-| `useSavedDeals.ts` | `useSavedDeals`: loads and optimistically toggles `public.saved_deals` rows for the signed-in user (ignoring duplicate insert code `23505`) |
+| `useDeals.ts` | `useDeals`, `useSavedDealCatalog` (skips N+1 RPCs on offline errors, batches missing ID lookups), `useDeal`, `rememberDeals`, `rememberedDeal`, `filterDeals`, `uniqueDealBrands`, `filterDealBrands`: fetches `get_public_deals` and `get_public_deal_by_id` RPCs with an in-memory cache and client-side expiry filter |
+| `useSavedDeals.ts` | `useSavedDeals`: shared module-level user-keyed store via `useSyncExternalStore` syncing optimistic `public.saved_deals` toggles across all mounted screens |
 | `useEvents.ts` | `useEvents`, `useEvent`, `rememberEvents`, `rememberedEvent`, `filterEvents`: queries approved `public.events` ordered by `start_time`, drops finished events, and caches events in memory |
 | `eventTiming.ts` | `isComingSoonDeal`, `isExpiredDeal`, `isFinishedEvent`, `isComingSoonEvent`, `partitionDeals`, `partitionEvents`, `splitLiveEvents`, `formatLaunchDate`, `formatLaunchRelative`, `formatDealVisibleSchedule`, and `formatEventWhen` |
 | `maps.ts` | `formatPlace`, `buildMapsUrl` (Apple Maps on iOS, Google Maps elsewhere), `openInMaps`, and `validateLocation` (`LOCATION_NAME_MAX = 120`, `LOCATION_ADDRESS_MAX = 240`) |
@@ -73,14 +73,14 @@ Data-fetching hooks, Supabase client and native platform adapters, media compres
 | `usePartnerDeals.ts` | `usePartnerDeals`, `getPartnerDealLifecycle`, `computePartnerDealMetrics`: lists and deletes `public.deals` matched by `brand_id` or `partner_id` and computes lifecycle counts |
 | `usePartnerDealStats.ts` | `usePartnerDealStats`: calls `get_partner_deal_stats` RPC, falling back to `redemption_events` and `confirmed_redemptions` head counts if the RPC errors |
 | `useBrandApplication.ts` | `useBrandApplication`, `submitBrandApplication` (`submit_brand_application` RPC), `validateBrandApplication`, `applicationSubtitle`, `applicationsSchemaMissing`: reads/submits brand applications on `public.brands` (`applicant_user_id`) |
-| `dealForm.ts` | `DEAL_CATEGORY_OPTIONS`, `DEAL_TYPE_OPTIONS`, `OFFER_TYPE_OPTIONS`, `validateOfferValue`, `validateSchedule`, `buildOfferLabel` / `parseOfferLabel`, `generateRedemptionCode` (`UD-...`), `parseDateTime` / `splitDateTime`, `normalizeDealCopy`, `isRedundantDealCopy` |
+| `dealForm.ts` | Structured offer validators/formatters (`OfferDraft`, `offerColumnPayload`, `offerDraftFromRow`, `parsePositiveAmount`, `withoutTrailingDiscount` with bounded RegExp cache), Colombo UTC+05:30 off-peak helpers (`isOfferWindowOpen`, `nextOfferWindowLabel`, `compactOfferTagline`, `fullOfferTerms`), CSPRNG `generateRedemptionCode` (`UD-...`), schedule validation, and redundant copy checks |
 | `brandForm.ts` | `BRAND_CATEGORIES`, `BRAND_CATEGORY_OPTIONS`, `categoryOptionsFor`, `validateBrandProfile`, and `isDuplicateBrandName` |
 
 ### Admin Hooks
 
 | File / dir | Purpose |
 | --- | --- |
-| `useAdmin.ts` | `useAdminOverview`, `useAdminVerifications` (`approve_manual_verification` / `reject_manual_verification` RPCs + 300 s signed proof URLs), `useAdminDeals` (`admin_list_all_deals` RPC + `deals` timing merge), `useAdminUsers` (`list_users_with_roles`, `promote_user_to_partner`, `demote_user_to_student`), `useAdminEvents`, and `useAdminPendingEvents` |
+| `useAdmin.ts` | `sanitizePostgrestSearch`, `useAdminOverview`, `useAdminVerifications` (`approve_manual_verification` / `reject_manual_verification` RPCs + 300 s signed proof URLs), `useAdminDeals` (`admin_list_all_deals` RPC + `deals` timing merge), `useAdminUsers` (`list_users_with_roles`, `promote_user_to_partner`, `demote_user_to_student`), `useAdminEvents`, and `useAdminPendingEvents` |
 | `useAdminOverview.ts` | Compatibility re-export of `useAdminOverview`, `AdminOverviewMetrics`, and `UseAdminOverviewResult` from `useAdmin.ts` |
 | `useAdminAnalytics.ts` | `useAdminAnalytics`: calls `get_redemption_analytics_by_shop` and `admin_list_all_deals` RPCs plus `redemption_events` (`scan_result = "valid"`), computing per-brand and global totals |
 | `useAdminBrands.ts` | `useAdminBrands`: CRUD operations on `public.brands` with `uploadBrandLogo` |
@@ -93,12 +93,14 @@ Data-fetching hooks, Supabase client and native platform adapters, media compres
 
 | File / dir | Purpose |
 | --- | --- |
+| `appDialog.ts` | Queued app-level confirmation/alert store (`subscribeDialog`, `showDialog`, `closeDialog`) with native `Alert.alert` fallback and unsubscribe reset |
+| `autofillKeyboard.ts` | Keyboard dismissal (`dismissKeyboard`) and heuristic OS-autofill completion detector (`inferAutofillKind`, `noteAutofillChange`) |
 | `httpUrl.ts` | `asHttpUrl`: prepends `https://` when scheme is omitted and validates `http:` / `https:` URLs |
-| `inquiryForm.ts` | `SUPPORT_EMAIL` (`unideals.lk@gmail.com`), `INQUIRY_TYPE_OPTIONS`, `parseInquiryType`, `needsBrandName`, and `validateInquiry` |
+| `inquiryForm.ts` | `SUPPORT_EMAIL` (`unideals.lk@gmail.com`), `INQUIRY_TYPE_OPTIONS`, `parseInquiryType`, `needsBrandName`, `validateInquiry`, and `buildMailtoUrl` |
 | `legalContent.ts` | `TERMS_UPDATED`, `PRIVACY_UPDATED`, `DELETE_ACCOUNT_URL`, `TERMS_SECTIONS`, and `PRIVACY_SECTIONS` |
 | `routeParams.ts` | Typed Expo Router href builders (`dealPath`, `eventPath`, `perkPath`), `asRouteId`, `asScheduleParam`, and `qrPayloadKind` (`unideals://ticket/...`, `unideals://student/...`) |
-| `tabBar.ts` | Floating tab-bar & search morph dimensions and layout calculators (`resolveFloatingTabBarLayout`, `floatingTabBarBottomOffset`, `floatingTabBarScrollPadding`, `searchFieldTargetLayout`, `fallbackSearchChipLayout`) |
-| `useUnsavedChangesGuard.ts` | `useUnsavedChangesGuard`: uses Expo Router's `usePreventRemove` when `isDirty` is true to prompt before leaving, returning an `allowLeave()` callback for post-save navigation |
+| `tabBar.ts` | Floating tab-bar & search morph dimensions (`TAB_BAR_OUTER_HEIGHT`, `TAB_BAR_PILL_PADDING`, `SEARCH_FIELD_HEIGHT`) and layout/bottom-inset calculators (`resolveFloatingTabBarLayout`, `floatingTabBarBottomOffset`, `tabBarHideSlack`, `tabBarListBottomPadding`, `searchFieldTargetLayout`, `fallbackSearchChipLayout`) |
+| `useUnsavedChangesGuard.ts` | `useUnsavedChangesGuard`: uses Expo Router's `usePreventRemove` and `showDialog` when `isDirty` is true to prompt before leaving, returning an `allowLeave()` callback for post-save navigation |
 
 ## Key behaviors / dependencies
 

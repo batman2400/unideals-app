@@ -28,7 +28,13 @@ export function OfferStructureFields({ draft, onChange }: OfferStructureFieldsPr
           label="Freebie kind"
           value={draft.freebieKind}
           options={FREEBIE_KIND_OPTIONS}
-          onChange={(freebieKind: FreebieKind) => patch({ freebieKind })}
+          onChange={(freebieKind: FreebieKind) =>
+            patch(
+              freebieKind === "upgrade"
+                ? { freebieKind, offerValue: "" }
+                : { freebieKind },
+            )
+          }
         />
       ) : null}
 

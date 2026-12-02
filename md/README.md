@@ -1,12 +1,13 @@
 # md
 
-Free-standing project notes; currently one ticket describing the promo-code Reveal change and its release order.
+Free-standing architecture and implementation reference notes for Uni Deals mobile.
 
 ## Contents
 
 | File / dir | Purpose |
 | --- | --- |
 | `REVEAL_PROMO_CODE.md` | App ticket "Promo-code Reveal (Batch A3)" (a launch-hardening workstream from `LAUNCH_HARDENING_PLAYBOOK.md`): moves the student's online promo code from the deal-detail fetch to the `reveal_online_deal_code` RPC, defining ship order, RPC contract, files to change, UI logic, error copy, and test steps. |
+| `UNIDEALS_TECHNICAL_MASTER_PLAN.md` | Comprehensive technical architecture & execution master plan covering schema, auth, roles, structured offers, verification, push notifications, and SDK 58 mobile design choices (mirrored at repo root by `TECHNICAL_MASTER_PLAN.md` / `UniDeals_Technical_Master_Plan.pdf`). |
 
 ## Key behaviors / dependencies
 

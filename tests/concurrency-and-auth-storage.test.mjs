@@ -3,13 +3,18 @@ import { beforeEach, describe, it } from "node:test";
 
 import { inspectAppUpdate } from "@/lib/appUpdate";
 import {
+  clearLastAuthDeepLink,
   getOAuthRedirectUrl,
   getPasswordResetRedirectUrl,
   handleAuthDeepLink,
+  isAllowedAuthDeepLinkUrl,
   retryLastAuthDeepLink,
 } from "@/lib/authDeepLink";
 import { withKeychainLock } from "@/lib/keychainLock";
+import { polyfillWebCrypto } from "@/lib/polyfillWebCrypto";
 import { getAuthStorage } from "@/lib/secureAuthStorage";
+import { assertValidUploadUserId } from "@/lib/uploadLocalFile";
+import { sanitizePostgrestSearch } from "@/lib/useAdmin";
 import { withTimeout } from "@/lib/withTimeout";
 import {
   asyncStorageMap,
@@ -20,6 +25,11 @@ import {
   resetConstantsMock,
 } from "./mocks/expo-constants.mjs";
 import {
+  expoCryptoMockState,
+  resetExpoCryptoMock,
+} from "./mocks/expo-crypto.mjs";
+import {
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
   resetSecureStoreMock,
   secureStoreMap,
   secureStoreMockState,
@@ -90,6 +100,9 @@ describe("secureAuthStorage chunking and legacy migration", () => {
     assert.equal(secureStoreMap.get("sb-session-chunked.n"), "3");
     assert.equal(secureStoreMap.get("sb-session-chunked.0")?.length, 1800);
     assert.equal(secureStoreMap.get("sb-session-chunked.2")?.length, 400);
+    assert.deepEqual(secureStoreMockState.lastOptions, {
+      keychainAccessible: AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    });
 
     // Shrink payload -> `.2` should be deleted
     await storage.setItem("sb-session-chunked", "small");
@@ -103,6 +116,19 @@ describe("secureAuthStorage chunking and legacy migration", () => {
     await storage.removeItem("sb-session-chunked");
     assert.equal(secureStoreMap.has("sb-session-chunked.n"), false);
     assert.equal(secureStoreMap.has("sb-session-chunked.0"), false);
+  });
+
+  it("fails closed on missing chunks and never falls back to plaintext AsyncStorage on write error", async () => {
+    const storage = getAuthStorage();
+    secureStoreMockState.failSet = true;
+    await storage.setItem("sb-no-plaintext", "secret-session-jwt");
+    assert.equal(asyncStorageMap.has("sb-no-plaintext"), false);
+
+    // Missing part key returns null rather than concatenating partial session
+    secureStoreMockState.failSet = false;
+    secureStoreMap.set("sb-corrupt-chunk.n", "2");
+    secureStoreMap.set("sb-corrupt-chunk.0", "part0");
+    assert.equal(await storage.getItem("sb-corrupt-chunk"), null);
   });
 
   it("migrates legacy AsyncStorage sessions into SecureStore on first read", async () => {
@@ -154,21 +180,96 @@ describe("authDeepLink", () => {
     assert.equal(retried.isRecovery, true);
   });
 
-  it("handles malformed percent-encoding without throwing URIError, hash tokens, and OAuth errors", async () => {
-    const malformed = await handleAuthDeepLink(
+  it("restricts deep-link paths, rejects implicit hash tokens and session fallback, and sanitizes errors", async () => {
+    clearLastAuthDeepLink();
+
+    assert.equal(isAllowedAuthDeepLinkUrl("unideals://reset-password?code=1"), true);
+    assert.equal(isAllowedAuthDeepLinkUrl("unideals://auth/callback?code=1"), true);
+    assert.equal(isAllowedAuthDeepLinkUrl("exp://127.0.0.1:8081/--/reset-password?code=1"), true);
+    assert.equal(isAllowedAuthDeepLinkUrl("unideals://deal/42?error=access_denied"), false);
+    assert.equal(isAllowedAuthDeepLinkUrl("javascript://auth/callback?code=1"), false);
+
+    const disallowed = await handleAuthDeepLink(
+      "unideals://deal/42?error_description=spoofed",
+    );
+    assert.equal(disallowed.handled, false);
+
+    // Hash access_token/refresh_token must not call setSession
+    const implicitHash = await handleAuthDeepLink(
       "unideals://auth/callback?note=%E0%A4%A#access_token=at1&refresh_token=rt1",
     );
-    assert.equal(malformed.handled, true);
-    assert.equal(malformed.error, null);
-    assert.deepEqual(supabaseMockState.setSessionCalls, [
-      { access_token: "at1", refresh_token: "rt1" },
-    ]);
+    assert.equal(implicitHash.handled, false);
+    assert.deepEqual(supabaseMockState.setSessionCalls, []);
 
+    // OAuth / recovery error descriptions map to allowlisted messages (never reflect attacker string)
     const oauthErr = await handleAuthDeepLink(
-      "unideals://auth/callback?error=access_denied&error_description=User+cancelled",
+      "unideals://auth/callback?error=access_denied&error_description=Attacker+phishing+text",
     );
     assert.equal(oauthErr.handled, true);
-    assert.equal(oauthErr.error, "User cancelled");
+    assert.equal(oauthErr.error, "Google sign-in was cancelled or denied.");
+
+    // Failed PKCE exchange must NOT fall back to existing.session
+    supabaseMockState.getSessionImpl = async () => ({
+      data: { session: { access_token: "existing" } },
+    });
+    supabaseMockState.exchangeCodeImpl = async () => ({
+      error: { message: "Invalid code verifier" },
+    });
+    const failedExchange = await handleAuthDeepLink(
+      "unideals://reset-password?code=bad-code&type=recovery",
+    );
+    assert.equal(failedExchange.handled, true);
+    assert.equal(failedExchange.error, "Invalid code verifier");
+
+    // clearLastAuthDeepLink clears cached recovery retry URL
+    const retriedBeforeClear = await retryLastAuthDeepLink();
+    assert.equal(retriedBeforeClear.handled, true);
+    clearLastAuthDeepLink();
+    const retriedAfterClear = await retryLastAuthDeepLink();
+    assert.equal(retriedAfterClear.handled, false);
+  });
+});
+
+describe("security utilities: polyfillWebCrypto, PostgREST search, upload UUIDs", () => {
+  beforeEach(() => {
+    resetExpoCryptoMock();
+  });
+
+  it("fills missing crypto.getRandomValues via expo-crypto without clobbering existing properties", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    const customMarker = () => "kept-marker";
+    try {
+      Object.defineProperty(globalThis, "crypto", {
+        configurable: true,
+        writable: true,
+        value: { customHelper: customMarker },
+      });
+      polyfillWebCrypto();
+      const out = new Uint8Array(12);
+      globalThis.crypto.getRandomValues(out);
+      assert.deepEqual(expoCryptoMockState.calls, [12]);
+      assert.equal(typeof globalThis.crypto.subtle?.digest, "function");
+      assert.equal(globalThis.crypto.customHelper, customMarker);
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(globalThis, "crypto", descriptor);
+      }
+    }
+  });
+
+  it("strips PostgREST filter delimiters from admin search strings and validates upload UUIDs", () => {
+    assert.equal(
+      sanitizePostgrestSearch("  pizza%,id.eq.1,(hack)'\"\\  "),
+      "pizza id eq 1 hack",
+    );
+    assert.equal(
+      assertValidUploadUserId("123e4567-e89b-12d3-a456-426614174000"),
+      "123e4567-e89b-12d3-a456-426614174000",
+    );
+    assert.throws(
+      () => assertValidUploadUserId("../other-user"),
+      /signed in/i,
+    );
   });
 });
 

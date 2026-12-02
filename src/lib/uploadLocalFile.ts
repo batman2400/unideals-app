@@ -14,6 +14,19 @@ import {
 } from "@/lib/withTimeout";
 
 const LOCAL_READ_TIMEOUT_MS = 20_000;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function assertValidUploadUserId(
+  userId: string | null | undefined,
+  message = "You must be signed in to upload files.",
+): string {
+  const trimmed = String(userId ?? "").trim();
+  if (!UUID_PATTERN.test(trimmed)) {
+    throw new Error(message);
+  }
+  return trimmed;
+}
 
 export interface UploadLocalFileInput {
   bucket: string;

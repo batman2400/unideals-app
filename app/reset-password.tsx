@@ -8,7 +8,10 @@ import { Button } from "@/components/Button";
 import { KeyboardFormScroll, requestKeyboardScroll } from "@/components/KeyboardForm";
 import { dismissKeyboard, noteAutofillChange } from "@/lib/autofillKeyboard";
 import { useAuth } from "@/context/AuthContext";
-import { retryLastAuthDeepLink } from "@/lib/authDeepLink";
+import {
+  clearLastAuthDeepLink,
+  retryLastAuthDeepLink,
+} from "@/lib/authDeepLink";
 import {
   PASSWORD_HINT,
   validatePasswordStrength,
@@ -105,11 +108,18 @@ export default function ResetPasswordScreen() {
     return () => clearTimeout(timer);
   }, [status, isLoading, isAuthenticated, params.error, router]);
 
-  // Recovery error + live session: sign out so "(auth)/login" can mount.
+  // Recovery error + live recovery session: sign out so "(auth)/login" can mount.
   useEffect(() => {
-    if (status !== "invalid" || !isAuthenticated || isLoading) return;
+    if (
+      status !== "invalid" ||
+      !isAuthenticated ||
+      isLoading ||
+      !isPasswordRecovery
+    ) {
+      return;
+    }
     void signOut();
-  }, [status, isAuthenticated, isLoading, signOut]);
+  }, [status, isAuthenticated, isLoading, isPasswordRecovery, signOut]);
 
   const handleSubmit = useCallback(async () => {
     dismissKeyboard();
@@ -137,6 +147,7 @@ export default function ResetPasswordScreen() {
     }
 
     await supabase.auth.signOut({ scope: "others" });
+    clearLastAuthDeepLink();
     setStatus("done");
     setIsSubmitting(false);
   }, [password, confirm]);

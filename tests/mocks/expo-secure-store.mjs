@@ -1,9 +1,12 @@
+export const AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY = 1;
+
 export const secureStoreMap = new Map();
 
 export const secureStoreMockState = {
   failGet: false,
   failSet: false,
   calls: [],
+  lastOptions: null,
 };
 
 export function resetSecureStoreMock() {
@@ -11,6 +14,7 @@ export function resetSecureStoreMock() {
   secureStoreMockState.failGet = false;
   secureStoreMockState.failSet = false;
   secureStoreMockState.calls.length = 0;
+  secureStoreMockState.lastOptions = null;
 }
 
 export async function getItemAsync(key) {
@@ -19,8 +23,9 @@ export async function getItemAsync(key) {
   return secureStoreMap.has(key) ? secureStoreMap.get(key) : null;
 }
 
-export async function setItemAsync(key, value) {
+export async function setItemAsync(key, value, options) {
   secureStoreMockState.calls.push(["set", key]);
+  secureStoreMockState.lastOptions = options ?? null;
   if (secureStoreMockState.failSet) throw new Error("Keychain write error");
   secureStoreMap.set(key, value);
 }

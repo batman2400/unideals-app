@@ -1,4 +1,5 @@
 import { Clock, Heart, Store, Tag } from "lucide-react-native";
+import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CoverImage } from "@/components/CoverImage";
@@ -73,14 +74,16 @@ export function SaveDealButton({
 export function DealStatusChip({
   deal,
   comingSoon = false,
+  expired: expiredProp,
   overlay = false,
 }: {
   deal: Deal;
   comingSoon?: boolean;
+  expired?: boolean;
   /** Glass chip for sitting on top of a cover photo. */
   overlay?: boolean;
 }) {
-  const expired = isExpiredDeal(deal);
+  const expired = expiredProp ?? isExpiredDeal(deal);
   const soon = !expired && (comingSoon || isComingSoonDeal(deal));
   const isInStore = deal.type === "In-Store";
 
@@ -133,7 +136,7 @@ export function DealStatusChip({
   );
 }
 
-export function DealCard({
+export const DealCard = memo(function DealCard({
   deal,
   onPress,
   saved = false,
@@ -167,7 +170,7 @@ export function DealCard({
 
       <View style={styles.body}>
         <View style={styles.footerTop}>
-          <DealStatusChip deal={deal} />
+          <DealStatusChip deal={deal} expired={expired} comingSoon={comingSoon} />
           {onToggleSave ? (
             <SaveDealButton
               saved={saved}
@@ -191,7 +194,7 @@ export function DealCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

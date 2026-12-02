@@ -53,10 +53,14 @@ export function requestKeyboardScroll(): void {
   });
 }
 
-function useKeyboardHeight(): number {
+function useKeyboardHeight(enabled = true): number {
   const [height, setHeight] = useState(0);
 
   useEffect(() => {
+    if (!enabled) {
+      setHeight(0);
+      return;
+    }
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const show = Keyboard.addListener(showEvent, (event) => {
@@ -69,15 +73,15 @@ function useKeyboardHeight(): number {
       show.remove();
       hide.remove();
     };
-  }, []);
+  }, [enabled]);
 
-  return height;
+  return enabled ? height : 0;
 }
 
 /** Extra padding that clears the keyboard, minus the home-indicator inset. */
-export function useKeyboardInset(): number {
+export function useKeyboardInset(enabled = true): number {
   const insets = useSafeAreaInsets();
-  const height = useKeyboardHeight();
+  const height = useKeyboardHeight(enabled);
   return Math.max(0, height - insets.bottom);
 }
 
@@ -133,10 +137,14 @@ function scrollFocusedField(current: object | null): void {
  * Pads `ref`'s scroll view while the keyboard is open and scrolls the focused
  * field above it. Returns the extra bottom padding to add.
  */
-export function useKeyboardScroll(ref: RefObject<unknown>): number {
-  const inset = useKeyboardInset();
+export function useKeyboardScroll(
+  ref: RefObject<unknown>,
+  enabled = true,
+): number {
+  const inset = useKeyboardInset(enabled);
 
   useEffect(() => {
+    if (!enabled) return;
     const scroll = () => {
       if (inset <= 0) return;
       scrollFocusedField(ref.current as object | null);
@@ -152,7 +160,7 @@ export function useKeyboardScroll(ref: RefObject<unknown>): number {
     return () => {
       scrollListeners.delete(scroll);
     };
-  }, [inset, ref]);
+  }, [enabled, inset, ref]);
 
   return inset;
 }

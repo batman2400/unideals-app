@@ -1,14 +1,13 @@
-import type { ScrollViewInstance } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { Bookmark } from "lucide-react-native";
-import { useMemo, useRef, type ComponentRef, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
-  Dimensions,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated from "react-native-reanimated";
@@ -20,7 +19,6 @@ import { CoverImage } from "@/components/CoverImage";
 import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
 import { GlassIconButton } from "@/components/GlassIconButton";
 import { PERK_CARD_WIDTH, PerkCard } from "@/components/PerkCard";
-import { useKeyboardScroll } from "@/components/KeyboardForm";
 import { ListSkeleton } from "@/components/ListSkeleton";
 import {
   useShowTabBar,
@@ -44,18 +42,17 @@ import { dealTagline, formatDiscountLabel } from "@/lib/dealForm";
 import { colors, spacing } from "@/theme";
 import type { CampusEvent, Deal } from "@/types/database";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const HERO_CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.88);
-const HERO_SNAP_INTERVAL = HERO_CARD_WIDTH + spacing.md;
 const PERK_SNAP_INTERVAL = PERK_CARD_WIDTH + spacing.md;
+const PERK_PREVIEW_LIMIT = 12;
 const CARD_RADIUS = 16;
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const keyboardInset = useKeyboardScroll(scrollRef);
-  const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroCardWidth = Math.round(windowWidth * 0.88);
+  const heroSnapInterval = heroCardWidth + spacing.md;
+  const tabInset = useTabBarScreenInset(insets.bottom);
   const onScroll = useTabBarCollapseScrollHandler();
   const showTabBar = useShowTabBar();
   const {
@@ -110,15 +107,11 @@ export default function HomeScreen() {
     {/* Solid cover outside the scroll view: content never passes behind the clock / notch. */}
     <View style={[styles.statusCover, { height: insets.top }]} />
     <Animated.ScrollView
-      ref={scrollRef}
       style={styles.root}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
         paddingTop: spacing.sm,
-        paddingBottom:
-          keyboardInset > 0
-            ? keyboardInset + spacing.lg
-            : tabBarListBottomPadding(insets.bottom),
+        paddingBottom: tabBarListBottomPadding(insets.bottom),
       }}
       onScroll={onScroll}
       scrollEventThrottle={16}
@@ -167,11 +160,12 @@ export default function HomeScreen() {
       {dealsLoading ? (
         <ListSkeleton variant="carousel" count={3} />
       ) : trendingDeals.length > 0 ? (
-        <HeroCarousel>
+        <HeroCarousel snapInterval={heroSnapInterval}>
           {trendingDeals.map((item) => (
             <HeroDealCard
               key={`hero-deal-${item.id}`}
               deal={item}
+              cardWidth={heroCardWidth}
               saved={savedIds.has(item.id)}
               saveDisabled={savedLoading}
               onToggleSave={() => void toggleSave(item.id)}
@@ -200,11 +194,12 @@ export default function HomeScreen() {
           {eventsLoading ? (
             <ListSkeleton variant="carousel" count={3} />
           ) : (
-            <HeroCarousel>
+            <HeroCarousel snapInterval={heroSnapInterval}>
               {trendingEvents.map((event) => (
                 <HeroEventCard
                   key={`hero-event-${event.id}`}
                   event={event}
+                  cardWidth={heroCardWidth}
                   onPress={() => router.push(eventPath(event.id))}
                 />
               ))}
@@ -234,7 +229,7 @@ export default function HomeScreen() {
             <ListSkeleton variant="carousel" count={3} />
           ) : (
             <PerkCarousel>
-              {perks.map((perk) => (
+              {perks.slice(0, PERK_PREVIEW_LIMIT).map((perk) => (
                 <PerkCard
                   key={perk.id}
                   perk={perk}
@@ -262,11 +257,12 @@ export default function HomeScreen() {
           {dealsLoading ? (
             <ListSkeleton variant="carousel" count={3} />
           ) : (
-            <HeroCarousel>
+            <HeroCarousel snapInterval={heroSnapInterval}>
               {comingSoonDealsPreview.map((item) => (
                 <HeroDealCard
                   key={`soon-deal-${item.id}`}
                   deal={item}
+                  cardWidth={heroCardWidth}
                   comingSoon
                   saved={savedIds.has(item.id)}
                   saveDisabled={savedLoading}
@@ -299,7 +295,13 @@ function PerkCarousel({ children }: { children: ReactNode }) {
   );
 }
 
-function HeroCarousel({ children }: { children: ReactNode }) {
+function HeroCarousel({
+  children,
+  snapInterval,
+}: {
+  children: ReactNode;
+  snapInterval: number;
+}) {
   return (
     <ScrollView
       horizontal
@@ -307,7 +309,7 @@ function HeroCarousel({ children }: { children: ReactNode }) {
       contentContainerStyle={styles.heroList}
       nestedScrollEnabled
       decelerationRate="fast"
-      snapToInterval={HERO_SNAP_INTERVAL}
+      snapToInterval={snapInterval}
       snapToAlignment="start"
     >
       {children}
@@ -338,6 +340,7 @@ function SectionHeader({
 
 function HeroDealCard({
   deal,
+  cardWidth,
   onPress,
   comingSoon = false,
   saved = false,
@@ -345,6 +348,7 @@ function HeroDealCard({
   onToggleSave,
 }: {
   deal: Deal;
+  cardWidth: number;
   onPress: () => void;
   comingSoon?: boolean;
   saved?: boolean;
@@ -361,7 +365,11 @@ function HeroDealCard({
       accessibilityRole="button"
       accessibilityLabel={`${offer} at ${deal.brand}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.heroCard,
+        { width: cardWidth },
+        pressed && styles.pressed,
+      ]}
     >
       <CoverImage uri={deal.imageUrl}>
         {!deal.imageUrl ? (
@@ -397,9 +405,11 @@ function HeroDealCard({
 
 function HeroEventCard({
   event,
+  cardWidth,
   onPress,
 }: {
   event: CampusEvent;
+  cardWidth: number;
   onPress: () => void;
 }) {
   const eyebrow = event.category?.replace(/_/g, " ") || "Campus event";
@@ -409,7 +419,11 @@ function HeroEventCard({
       accessibilityRole="button"
       accessibilityLabel={event.title}
       onPress={onPress}
-      style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.heroCard,
+        { width: cardWidth },
+        pressed && styles.pressed,
+      ]}
     >
       <CoverImage uri={event.coverImageUrl}>
         {!event.coverImageUrl ? (
@@ -512,7 +526,6 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
   },
   heroCard: {
-    width: HERO_CARD_WIDTH,
     borderRadius: CARD_RADIUS,
     overflow: "hidden",
     backgroundColor: colors.surfaceContainerLowest,

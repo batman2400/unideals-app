@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { buildMailtoUrl } from "@/lib/inquiryForm";
 import {
   useAdminInquiries,
   type InquiryFilter,
@@ -116,9 +117,8 @@ function InquiryCard({
         <Pressable
           accessibilityRole="button"
           onPress={() => {
-            void Linking.openURL(
-              `mailto:${inquiry.email}?subject=${encodeURIComponent(replySubject)}`,
-            );
+            const mailto = buildMailtoUrl(inquiry.email, replySubject);
+            if (mailto) void Linking.openURL(mailto).catch(() => {});
           }}
           style={({ pressed }) => [
             styles.actionBtn,

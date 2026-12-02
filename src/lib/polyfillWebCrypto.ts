@@ -6,6 +6,7 @@
  * native module.
  */
 import * as nobleSha2 from "@noble/hashes/sha2.js";
+import { getRandomBytes } from "expo-crypto";
 
 type Sha256Fn = (data: Uint8Array) => Uint8Array;
 
@@ -64,9 +65,9 @@ async function digest(
 
 function fallbackGetRandomValues<T extends ArrayBufferView>(values: T): T {
   const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = Math.floor(Math.random() * 256);
-  }
+  if (bytes.byteLength === 0) return values;
+  const random = getRandomBytes(bytes.byteLength);
+  bytes.set(random);
   return values;
 }
 
@@ -173,9 +174,29 @@ export function polyfillWebCrypto(): void {
       ? existingDigest.bind(existing.subtle)
       : digest;
 
+  const subtle = {
+    ...(existing?.subtle && typeof existing.subtle === "object"
+      ? (existing.subtle as unknown as Record<string, unknown>)
+      : {}),
+    digest: digestFn,
+  } as SubtleCrypto;
+
+  if (existing && typeof existing === "object") {
+    if (typeof existing.getRandomValues !== "function") {
+      patchCryptoField(existing, "getRandomValues", getRandomValues);
+    }
+    if (typeof existing.subtle?.digest !== "function") {
+      patchCryptoField(existing, "subtle", subtle);
+    }
+    if (cryptoIsReady(globalThis.crypto)) return;
+  }
+
   const nextCrypto = {
+    ...(existing && typeof existing === "object"
+      ? (existing as unknown as Record<string, unknown>)
+      : {}),
     getRandomValues,
-    subtle: { digest: digestFn },
+    subtle,
   } as Crypto;
 
   defineGlobal("crypto", nextCrypto);
@@ -183,7 +204,7 @@ export function polyfillWebCrypto(): void {
 
   if (existing) {
     patchCryptoField(existing, "getRandomValues", getRandomValues);
-    patchCryptoField(existing, "subtle", nextCrypto.subtle);
+    patchCryptoField(existing, "subtle", subtle);
   }
 }
 

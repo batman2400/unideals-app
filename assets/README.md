@@ -6,6 +6,7 @@ Bundled app icons, splash graphic, login logo mark, and source branding artwork 
 
 | File / dir | Purpose |
 | --- | --- |
+| `perk-logos/` | Directory of 37 bundled raster provider logos loaded statically by `src/components/perkLogoImages.ts`; see [perk-logos/README.md](perk-logos/README.md). |
 | `icon.png` | 1024x1024 RGB app icon (no transparency; Uni Deals "UD" monogram at 68% on white); used by `app.json` (`expo.icon`, `expo.web.favicon`) and `play-store/make_assets.py`. |
 | `adaptive-icon.png` | 1024x1024 RGB Android adaptive foreground icon (no transparency; UD monogram at 48% on white); used by `app.json` (`expo.android.adaptiveIcon.foregroundImage`, `#ffffff` background). |
 | `splash-icon.png` | Transparent RGBA cropped UD monogram; used by `expo-splash-screen` in `app.json` (`imageWidth: 140`, `resizeMode: "contain"`, `backgroundColor: "#ffffff"`) and `play-store/make_assets.py`. |
@@ -28,6 +29,7 @@ Bundled app icons, splash graphic, login logo mark, and source branding artwork 
 ## Related
 
 - Parent: [../README.md](../README.md)
+- Child: [perk-logos/README.md](perk-logos/README.md)
 - Brand generation scripts: [../scripts/README.md](../scripts/README.md)
 - Play Store assets: [../play-store/README.md](../play-store/README.md)
 - Auth login screen (`logo.png` consumer): [../app/(auth)/README.md](<../app/(auth)/README.md>)

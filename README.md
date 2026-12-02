@@ -11,9 +11,10 @@ Google Play is blocked until the security gate is signed off.
 
 0. [REMAINING_WORK.md](REMAINING_WORK.md) — execution order (website first, then app)
 1. [LAUNCH.md](LAUNCH.md) — remaining work before security and Play
-2. [SECURITY.md](SECURITY.md) — must-pass checklist (Supabase, Firebase, this app, QA)
-3. [PLAY_STORE.md](PLAY_STORE.md) — developer account, listing, production AAB (Android App Bundle), review
-4. [APP_STORE.md](APP_STORE.md) — Apple App Store Connect plan, iOS build, TestFlight QA, review
+2. [DEPLOYMENT.md](DEPLOYMENT.md) — backend, EAS build, and store release deployment steps
+3. [SECURITY.md](SECURITY.md) — must-pass checklist (Supabase, Firebase, this app, QA)
+4. [PLAY_STORE.md](PLAY_STORE.md) — developer account, listing, production AAB (Android App Bundle), review
+5. [APP_STORE.md](APP_STORE.md) — Apple App Store Connect plan, iOS build, TestFlight QA, review
 
 Do not upload a preview APK to Play. The store binary is the EAS `production` AAB.
 
@@ -85,7 +86,7 @@ The values are identical — same Supabase project, same anon key.
 
 - **Deals vs. Global Student Perks**: Deals are local online or in-store partner offers stored in `public.deals` (surfaced via `get_public_deals()`, partitioned into **Live**, **Coming Soon**, and **Finished/Expired**). Global Student Perks are curated third-party programs (such as GitHub Student Developer Pack offers in `public.student_perks`) that link to external provider URLs without in-app redemption.
 - **Brand Hub**: Client-side brand page (`/brand/[slug]`) assembled by filtering live `useDeals()` rows by brand slug.
-- **Student Pass vs. In-Store Ticket QR**: Verified students get a flippable **Student Pass** card on Profile encoding `unideals://student/<userId>`. In-store deals generate a 10-minute redemption QR encoding `unideals://ticket/<code>` (or manual `UD-XXXXXX` code) on `/deal/[id]`. The partner scanner (`/partner/scanner`) validates ticket QRs and rejects Student Pass QRs.
+- **Student Pass vs. In-Store Ticket QR**: Verified students get a flippable **Student Pass** card on Profile (`unideals://student/<userId>` QR when verified). In-store deals generate a 10-minute redemption QR encoding `unideals://ticket/<code>` (or manual `UD-XXXXXX` code) on `/deal/[id]`. The partner scanner (`/partner/scanner`) validates ticket QRs and rejects Student Pass QRs.
 - **Verification methods**: Students verify either instantaneously via university email **OTP** (One-Time Password via `send-verification-otp`) or by uploading front/back student ID photos for admin **manual** review. Both expire after 12 months.
 - **Platform acronyms**: **EAS** (Expo Application Services cloud build/credentials), **OTA** (Over-The-Air JS updates via `expo-updates`), **PKCE** (OAuth Proof Key for Code Exchange), **Hermes** (React Native JS engine), **RPC** (Supabase Postgres function), **FCM V1** (Firebase Cloud Messaging), and **APNs** (Apple Push Notification service).
 
@@ -138,8 +139,8 @@ src/                         Application layers (see src/README.md)
   components/                Shared UI primitives, cards, pickers, `AppUpdateGate`
   theme/                     Design tokens ported from tailwind.config.js
   types/database.ts          Schema + RPC types
-supabase/                    Edge Functions (`notify-students`, `notify-review-emails`) & config
-supabase_*.sql               Manual SQL migrations at repo root (see supabase/README.md)
+supabase/                    Edge Functions (`notify-students`, `notify-review-emails`), CLI config & `migrations/`
+supabase_*.sql               Manual SQL scripts at repo root (see supabase/README.md)
 ```
 
 ### Auth and roles
@@ -354,5 +355,5 @@ returns to `unideals://auth/callback`. Add **all** of these under
 
 - **Routes (`app/`):** [app/README.md](app/README.md) — [(auth)](<app/(auth)/README.md>) · [(tabs)](<app/(tabs)/README.md>) · [admin](app/admin/README.md) · [auth](app/auth/README.md) · [brand](app/brand/README.md) · [deal](app/deal/README.md) · [edit-deal](app/edit-deal/README.md) · [event](app/event/README.md) · [partner](app/partner/README.md) · [perk](app/perk/README.md)
 - **Source (`src/`):** [src/README.md](src/README.md) — [components](src/components/README.md) · [context](src/context/README.md) · [lib](src/lib/README.md) · [screens](src/screens/README.md) · [theme](src/theme/README.md) · [types](src/types/README.md)
-- **Backend (`supabase/`):** [supabase/README.md](supabase/README.md) — [functions](supabase/functions/README.md) · [notify-review-emails](supabase/functions/notify-review-emails/README.md) · [notify-students](supabase/functions/notify-students/README.md)
-- **Assets, Scripts, Tests & Store Material:** [assets/README.md](assets/README.md) · [scripts/README.md](scripts/README.md) · [tests/README.md](tests/README.md) · [app-store/README.md](app-store/README.md) · [play-store/README.md](play-store/README.md) · [md/README.md](md/README.md)
+- **Backend (`supabase/`):** [supabase/README.md](supabase/README.md) — [migrations](supabase/migrations/README.md) · [functions](supabase/functions/README.md) · [notify-review-emails](supabase/functions/notify-review-emails/README.md) · [notify-students](supabase/functions/notify-students/README.md)
+- **Assets, Scripts, Tests & Store Material:** [assets/README.md](assets/README.md) ([perk-logos](assets/perk-logos/README.md)) · [scripts/README.md](scripts/README.md) · [tests/README.md](tests/README.md) · [app-store/README.md](app-store/README.md) · [play-store/README.md](play-store/README.md) · [md/README.md](md/README.md)

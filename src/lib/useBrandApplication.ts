@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { asHttpUrl } from "@/lib/httpUrl";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { REQUEST_TIMEOUT_MS, withTimeout } from "@/lib/withTimeout";
 
@@ -149,16 +150,14 @@ export function validateBrandApplication(
   ) {
     return "Add a website or a social link so we can confirm the brand.";
   }
+  const trimmedWebsite = input.websiteUrl.trim();
+  if (trimmedWebsite && !asHttpUrl(trimmedWebsite)) {
+    return "Enter a valid http(s) website URL.";
+  }
   if (input.description.trim().length > 1000) {
     return "Description is too long.";
   }
   return null;
-}
-
-function withWebsiteScheme(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed || /^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
 }
 
 export async function submitBrandApplication(
@@ -167,13 +166,16 @@ export async function submitBrandApplication(
   const validationError = validateBrandApplication(input);
   if (validationError) throw new Error(validationError);
 
+  const trimmedWebsite = input.websiteUrl.trim();
+  const websiteUrl = trimmedWebsite ? asHttpUrl(trimmedWebsite) : null;
+
   const { error } = await supabase.rpc("submit_brand_application", {
     p_name: input.name.trim(),
     p_contact_name: input.contactName.trim(),
     p_contact_phone: input.contactPhone.trim(),
     p_category: input.category.trim() || null,
     p_description: input.description.trim() || null,
-    p_website_url: withWebsiteScheme(input.websiteUrl) || null,
+    p_website_url: websiteUrl,
     p_instagram_handle: input.instagramHandle.trim() || null,
     p_tiktok_handle: input.tiktokHandle.trim() || null,
     p_location: input.location.trim() || null,

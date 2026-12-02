@@ -96,13 +96,15 @@ export function useStudentPerks(): UseStudentPerksResult {
     };
   }, [load]);
 
+  const refresh = useCallback(() => load(true), [load]);
+
   return {
     perks,
     isLoading,
     isRefreshing,
     unavailable,
     error,
-    refresh: () => load(true),
+    refresh,
   };
 }
 

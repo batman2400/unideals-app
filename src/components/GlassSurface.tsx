@@ -4,7 +4,7 @@ import {
   isGlassEffectAPIAvailable,
   isLiquidGlassAvailable,
 } from "expo-glass-effect";
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   Platform,
@@ -62,38 +62,66 @@ const PRESETS: Record<GlassVariant, Preset> = {
   },
 };
 
-function canUseLiquidGlass() {
+const LIQUID_GLASS_SUPPORTED: boolean = (() => {
   if (Platform.OS !== "ios") return false;
   try {
     return isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
   } catch {
     return false;
   }
+})();
+
+let reduceTransparencyValue = false;
+let reduceTransparencySub: ReturnType<typeof AccessibilityInfo.addEventListener> | null =
+  null;
+const reduceTransparencyListeners = new Set<() => void>();
+
+function startReduceTransparencyListener(): void {
+  if (Platform.OS !== "ios" || reduceTransparencySub) return;
+  void AccessibilityInfo.isReduceTransparencyEnabled()
+    .then((value) => {
+      if (value !== reduceTransparencyValue) {
+        reduceTransparencyValue = value;
+        for (const listener of reduceTransparencyListeners) listener();
+      }
+    })
+    .catch(() => {});
+  reduceTransparencySub = AccessibilityInfo.addEventListener(
+    "reduceTransparencyChanged",
+    (value) => {
+      if (value !== reduceTransparencyValue) {
+        reduceTransparencyValue = value;
+        for (const listener of reduceTransparencyListeners) listener();
+      }
+    },
+  );
+}
+
+function subscribeReduceTransparency(listener: () => void): () => void {
+  reduceTransparencyListeners.add(listener);
+  if (reduceTransparencyListeners.size === 1) {
+    startReduceTransparencyListener();
+  }
+  return () => {
+    reduceTransparencyListeners.delete(listener);
+    if (reduceTransparencyListeners.size === 0 && reduceTransparencySub) {
+      reduceTransparencySub.remove();
+      reduceTransparencySub = null;
+    }
+  };
+}
+
+function getReduceTransparencySnapshot(): boolean {
+  return reduceTransparencyValue;
 }
 
 /** iOS "Reduce Transparency": glass must fall back to a solid fill. */
-function useReduceTransparency() {
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS !== "ios") return;
-    let active = true;
-    void AccessibilityInfo.isReduceTransparencyEnabled()
-      .then((value) => {
-        if (active) setReduced(value);
-      })
-      .catch(() => {});
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceTransparencyChanged",
-      setReduced,
-    );
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-
-  return reduced;
+function useReduceTransparency(): boolean {
+  return useSyncExternalStore(
+    subscribeReduceTransparency,
+    getReduceTransparencySnapshot,
+    getReduceTransparencySnapshot,
+  );
 }
 
 interface GlassSurfaceProps extends Pick<ViewProps, "pointerEvents"> {
@@ -154,7 +182,7 @@ export function GlassSurface({
   let layer: ReactNode;
   if (Platform.OS !== "ios" || reduceTransparency) {
     layer = solid;
-  } else if (canUseLiquidGlass()) {
+  } else if (LIQUID_GLASS_SUPPORTED) {
     layer = (
       <GlassView
         pointerEvents="none"

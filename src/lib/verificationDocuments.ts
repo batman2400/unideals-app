@@ -1,5 +1,8 @@
 import { prepareImageForUpload } from "@/lib/compressImage";
-import { uploadLocalFile } from "@/lib/uploadLocalFile";
+import {
+  assertValidUploadUserId,
+  uploadLocalFile,
+} from "@/lib/uploadLocalFile";
 
 const PROOF_BUCKET = "verification-documents";
 
@@ -46,6 +49,10 @@ export async function uploadVerificationImage(input: {
   fileSize?: number | null;
   side: "front" | "back";
 }): Promise<string> {
+  const userId = assertValidUploadUserId(
+    input.userId,
+    "You must be signed in to upload ID documents.",
+  );
   const prepared = await prepareImageForUpload({
     uri: input.uri,
     mimeType: input.mimeType,
@@ -57,7 +64,7 @@ export async function uploadVerificationImage(input: {
   });
   const mimeType = assertIdImageType(prepared.mimeType, input.fileName);
   const ext = extensionFromMime(mimeType);
-  const filePath = `${input.userId}/${input.side}-${Date.now()}.${ext}`;
+  const filePath = `${userId}/${input.side}-${Date.now()}.${ext}`;
   await uploadLocalFile({
     bucket: PROOF_BUCKET,
     path: filePath,

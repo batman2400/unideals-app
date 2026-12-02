@@ -230,12 +230,12 @@ export async function unregisterDevicePushToken(): Promise<void> {
     });
     if (error) {
       console.warn("[push] Could not remove push token:", error.message);
+      return;
     }
+    await clearCachedToken();
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : String(caught);
     console.warn("[push] Token unregister skipped:", message);
-  } finally {
-    await clearCachedToken();
   }
 }
 

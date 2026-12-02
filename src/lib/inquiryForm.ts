@@ -12,7 +12,21 @@ export const INQUIRY_TYPE_OPTIONS: readonly {
   { value: "support", label: "Report an Issue / Support" },
 ];
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN =
+  /^[a-zA-Z0-9.!#$%&'*+_`-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
+
+export function buildMailtoUrl(
+  email: string,
+  subject?: string,
+): string | null {
+  const trimmedEmail = email.trim();
+  if (!EMAIL_PATTERN.test(trimmedEmail)) return null;
+  const cleanSubject = (subject ?? "").replace(/[\r\n]+/g, " ").trim();
+  const base = `mailto:${encodeURIComponent(trimmedEmail)}`;
+  return cleanSubject
+    ? `${base}?subject=${encodeURIComponent(cleanSubject)}`
+    : base;
+}
 
 export function parseInquiryType(raw: unknown): InquiryType {
   const value = Array.isArray(raw) ? raw[0] : raw;

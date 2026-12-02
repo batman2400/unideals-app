@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PerkLogo } from "@/components/PerkLogo";
@@ -17,7 +18,11 @@ interface PerkCardProps {
   variant?: "row" | "carousel";
 }
 
-export function PerkCard({ perk, onPress, variant = "row" }: PerkCardProps) {
+export const PerkCard = memo(function PerkCard({
+  perk,
+  onPress,
+  variant = "row",
+}: PerkCardProps) {
   const verified = formatVerifiedOn(perk.lastVerifiedOn);
   const carousel = variant === "carousel";
   const offerUrl = officialHttpsUrl(perk.officialUrl);
@@ -63,7 +68,7 @@ export function PerkCard({ perk, onPress, variant = "row" }: PerkCardProps) {
           accessibilityRole="link"
           accessibilityLabel={`Get ${perk.providerName}`}
           onPress={() => {
-            void Linking.openURL(offerUrl);
+            void Linking.openURL(offerUrl).catch(() => {});
           }}
           style={({ pressed }) => [
             styles.linkButton,
@@ -81,7 +86,7 @@ export function PerkCard({ perk, onPress, variant = "row" }: PerkCardProps) {
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

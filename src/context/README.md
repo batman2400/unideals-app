@@ -7,7 +7,7 @@ React Context providers supplying global authentication/role/verification state 
 | File / dir | Purpose |
 | --- | --- |
 | `AuthContext.tsx` | Session bootstrap, role/verification resolution, realtime sync, push registration, and auth actions (`AuthProvider`, `useAuth`, `AuthContextValue`, `AuthResult`, `SignUpDetails`). |
-| `TabBarMotionContext.tsx` | Reanimated scroll-driven tab-bar collapse and search navigation state (`TabBarMotionProvider`, `useTabBarMotion`, `useTabBarCollapseScrollHandler`, `SearchScope`). |
+| `TabBarMotionContext.tsx` | Reanimated scroll-driven tab-bar collapse and search navigation state (`TabBarMotionProvider`, `useTabBarMotion`, `useTabBarCollapseScrollHandler`, `useRevealTabBar`, `useShowTabBar`, `useTabBarScreenInset`, `SearchScope`). |
 
 ## Key behaviors / dependencies
 
@@ -21,7 +21,8 @@ React Context providers supplying global authentication/role/verification state 
 - **`TabBarMotionProvider` / `useTabBarMotion()`**:
   - Uses `react-native-reanimated` (`useSharedValue`, `useAnimatedScrollHandler`, `withTiming`) and `expo-router` (`useRouter`).
   - `openSearch` navigates directly to `/search` with `scope` (`"all" | "deals" | "events" | "brands" | "perks"`) and `q` params while setting `morphProgress.value = 1` (the imported `Easing.bezier` / `SEARCH_MORPH_MS` / `fallbackSearchChipLayout` morph helpers are currently vestigial from the disabled overlay animation); `leaveSearch` resets `morphProgress`, dismisses `Keyboard`, and navigates back to `lastTabRef.current` (default `"index"` -> `"/"`).
-  - `useTabBarCollapseScrollHandler` collapses (`collapsed = 1`, 220 ms) when scrolling down (`dy > 6`) and expands (`collapsed = 0`) when scrolling up (`dy < -6`) or near the top (`y < 8`).
+  - `useTabBarCollapseScrollHandler` collapses (`collapsed = 1`, 180 ms via `TAB_BAR_TOGGLE_MS`) on sustained downward scroll (`TAB_BAR_HIDE_AFTER = 28` px) and expands (`collapsed = 0`) on upward scroll (`TAB_BAR_SHOW_AFTER = 12` px) or near the top (`TAB_BAR_TOP_REVEAL = 12` px); `useTabBarScreenInset` returns a zero-margin style constant.
+  - `AuthContext` clears cached deep-link state (`clearLastAuthDeepLink`) inside `signOut` and `dropLocalSession`.
 
 ## Conventions / gotchas
 

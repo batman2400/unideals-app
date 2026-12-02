@@ -1,4 +1,5 @@
 import { Calendar, Globe, MapPin } from "lucide-react-native";
+import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CoverImage } from "@/components/CoverImage";
@@ -15,7 +16,7 @@ interface EventCardProps {
   onPress?: (event: CampusEvent) => void;
 }
 
-export function EventCard({ event, onPress }: EventCardProps) {
+export const EventCard = memo(function EventCard({ event, onPress }: EventCardProps) {
   const comingSoon = isComingSoonEvent(event);
 
   return (
@@ -75,7 +76,7 @@ export function EventCard({ event, onPress }: EventCardProps) {
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

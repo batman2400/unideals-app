@@ -227,7 +227,7 @@ export default function EventDetailScreen() {
         >
           <Button
             label="Register Now"
-            onPress={() => void Linking.openURL(registrationUrl)}
+            onPress={() => void Linking.openURL(registrationUrl).catch(() => {})}
           />
         </GlassSurface>
       ) : null}

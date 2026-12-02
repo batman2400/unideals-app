@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { CalendarDays, Plus } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -31,16 +31,15 @@ import { asScheduleParam, eventPath } from "@/lib/routeParams";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
 import { useEvents } from "@/lib/useEvents";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
-import { EVENT_CATEGORY_OPTIONS } from "@/types/database";
+import { EVENT_CATEGORY_OPTIONS, type CampusEvent } from "@/types/database";
 
-const CATEGORIES = [
-  { id: "all", label: "All", value: "All" },
+const CATEGORY_CHIPS = [
+  { id: "All", label: "All" },
   ...EVENT_CATEGORY_OPTIONS.map((category) => ({
     id: category.value,
     label: category.label,
-    value: category.value,
   })),
-];
+] as const;
 
 type ScheduleTab = "all" | "live" | "coming_soon";
 
@@ -86,6 +85,32 @@ export default function EventsScreen() {
 
   const visibleTotal = current.length + comingSoon.length;
 
+  const scheduleOptions = useMemo(
+    () => [
+      { value: "all" as const, label: "All", count: visibleTotal },
+      { value: "live" as const, label: "Live", count: current.length },
+      {
+        value: "coming_soon" as const,
+        label: "Soon",
+        menuLabel: "Coming soon",
+        count: comingSoon.length,
+      },
+    ],
+    [comingSoon.length, current.length, visibleTotal],
+  );
+
+  const handleOpenEvent = useCallback(
+    (event: CampusEvent) => router.push(eventPath(event.id)),
+    [router],
+  );
+
+  const renderEventItem = useCallback(
+    ({ item }: { item: CampusEvent }) => (
+      <EventCard event={item} onPress={handleOpenEvent} />
+    ),
+    [handleOpenEvent],
+  );
+
   return (
     <Animated.View
       style={[
@@ -125,22 +150,10 @@ export default function EventsScreen() {
                 active={scheduleTab !== "all"}
                 value={scheduleTab}
                 onChange={setScheduleTab}
-                options={[
-                  { value: "all", label: "All", count: visibleTotal },
-                  { value: "live", label: "Live", count: current.length },
-                  {
-                    value: "coming_soon",
-                    label: "Soon",
-                    menuLabel: "Coming soon",
-                    count: comingSoon.length,
-                  },
-                ]}
+                options={scheduleOptions}
               />
             }
-            options={CATEGORIES.map((category) => ({
-              id: category.value,
-              label: category.label,
-            }))}
+            options={CATEGORY_CHIPS}
             value={activeCategory}
             onChange={setActiveCategory}
           />
@@ -171,12 +184,7 @@ export default function EventsScreen() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) => (
-            <EventCard
-              event={item}
-              onPress={(event) => router.push(eventPath(event.id))}
-            />
-          )}
+          renderItem={renderEventItem}
           ListHeaderComponent={
             error ? (
               <View style={styles.errorBlock}>

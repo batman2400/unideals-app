@@ -8,12 +8,12 @@ Zero-dependency Node 24 unit test suite, ESM path/mock loader, and native module
 | --- | --- |
 | `register-loader.mjs` | Entry hook registered via `--import`; defaults `globalThis.__DEV__ = false` and registers `loader-hooks.mjs`. |
 | `loader-hooks.mjs` | Node `module.register` resolve hook mapping `@/*` to `src/*`, resolving extensionless relative imports inside `src/`, and redirecting native packages to `mocks/`. |
-| `mocks/` | Lightweight controllable test doubles (`async-storage.mjs`, `expo-constants.mjs`, `expo-linking.mjs`, `expo-router.mjs`, `expo-secure-store.mjs`, `react-native.mjs`, `supabase.mjs`). |
+| `mocks/` | Lightweight controllable test doubles (`async-storage.mjs`, `expo-constants.mjs`, `expo-crypto.mjs`, `expo-linking.mjs`, `expo-router.mjs`, `expo-secure-store.mjs`, `react-native.mjs`, `supabase.mjs`). |
 | `url-and-routes.test.mjs` | Unit tests for `httpUrl.ts`, `brandPath.ts`, `routeParams.ts`, and `maps.ts`. |
 | `forms-and-validation.test.mjs` | Unit tests for `dealForm.ts`, `brandForm.ts`, `inquiryForm.ts`, `passwordPolicy.ts`, and `verificationRejectReasons.ts`. |
 | `student-and-perks.test.mjs` | Unit tests for `studentVerification.ts`, `studentEmailDomain.ts`, `universities.ts`, and `studentPerks.ts`. |
 | `deals-events-and-mappers.test.mjs` | Unit tests for `src/types/database.ts` mappers/lifecycles, `eventTiming.ts`, `useDeals.ts` filters, `useEvents.ts` filters, `usePartnerDeals.ts` metrics, and `tabBar.ts` layouts. |
-| `concurrency-and-auth-storage.test.mjs` | Unit tests for `withTimeout.ts`, `keychainLock.ts`, `secureAuthStorage.ts`, `authDeepLink.ts`, and `appUpdate.ts`. |
+| `concurrency-and-auth-storage.test.mjs` | Unit tests for `withTimeout.ts`, `keychainLock.ts`, `secureAuthStorage.ts` (chunking, fail-closed reads, Keychain options, no plaintext fallback), `authDeepLink.ts` (path allowlist, PKCE-only rejection of hash tokens, allowlisted error copy, cache clearing), `polyfillWebCrypto.ts`, `sanitizePostgrestSearch`, `assertValidUploadUserId`, and `appUpdate.ts`. |
 | `structured-offers.test.mjs` | Unit tests for structured offers, Colombo off-peak windows (`dealForm.ts`), and structured `mapDeal` fields (`src/types/database.ts`). |
 | `dialogs-and-autofill.test.mjs` | Unit tests for `appDialog.ts`, `autofillKeyboard.ts`, and `tabBar.ts` inset/slack helpers. |
 

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isDuplicateBrandName, validateBrandProfile } from "@/lib/brandForm";
 import { uploadBrandLogo, type UploadBrandLogoInput } from "@/lib/brandLogoUpload";
+import { asHttpUrl } from "@/lib/httpUrl";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { REQUEST_TIMEOUT_MS, withTimeout } from "@/lib/withTimeout";
 import type { Brand, BrandRow } from "@/types/database";
@@ -181,6 +182,9 @@ export function usePartnerBrandProfile(
         return { error: validationError };
       }
 
+      const trimmedWebsite = input.websiteUrl.trim();
+      const normalizedWebsite = trimmedWebsite ? asHttpUrl(trimmedWebsite) : null;
+
       setSaving(true);
       setError(null);
 
@@ -200,7 +204,7 @@ export function usePartnerBrandProfile(
             name: input.name.trim(),
             category: input.category.trim() || null,
             description: input.description.trim() || null,
-            website_url: input.websiteUrl.trim() || null,
+            website_url: normalizedWebsite,
             instagram_handle: input.instagramHandle.trim() || null,
             tiktok_handle: input.tiktokHandle.trim() || null,
             location: input.location.trim() || null,

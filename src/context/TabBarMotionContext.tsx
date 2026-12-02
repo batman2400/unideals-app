@@ -299,6 +299,8 @@ export function useRevealTabBar(token: string | number | boolean) {
  * Pass `suspended` while the keyboard is open.
  * Pass `pinned` on short pages (Settings) so the pill never covers the last row.
  */
+const ZERO_TAB_BAR_INSET = { marginBottom: 0 } as const;
+
 export function useTabBarScreenInset(
   safeBottom: number,
   suspended = false,
@@ -312,7 +314,7 @@ export function useTabBarScreenInset(
   void safeBottom;
   void suspended;
   void pinned;
-  return useAnimatedStyle(() => ({ marginBottom: 0 }));
+  return ZERO_TAB_BAR_INSET;
 }
 
 /** Bring the pill back from a JS event, such as pull-to-refresh. */

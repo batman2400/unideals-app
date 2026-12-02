@@ -1,5 +1,5 @@
 import { Image, type ImageLoadEventData } from "expo-image";
-import { useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { colors, mediaAspectRatio } from "@/theme";
@@ -41,11 +41,14 @@ function fitSharpImage(frame: Size, image: Size) {
   const height = Math.ceil(image.height * contain * zoom);
 
   return {
-    position: "absolute" as const,
-    width,
-    height,
-    left: Math.round((frame.width - width) / 2),
-    top: Math.round((frame.height - height) / 2),
+    needsBackdrop: mismatch > MAX_COVER_ZOOM,
+    style: {
+      position: "absolute" as const,
+      width,
+      height,
+      left: Math.round((frame.width - width) / 2),
+      top: Math.round((frame.height - height) / 2),
+    },
   };
 }
 
@@ -54,7 +57,7 @@ function fitSharpImage(frame: Size, image: Size) {
  * Anything else zooms in slightly from the center. A blurred copy covers
  * whatever the zoom does not reach.
  */
-export function CoverImage({
+export const CoverImage = memo(function CoverImage({
   uri,
   style,
   transition = 180,
@@ -65,28 +68,35 @@ export function CoverImage({
   const [frame, setFrame] = useState<Size | null>(null);
   const [source, setSource] = useState<(Size & { uri: string }) | null>(null);
 
+  const imageSource = useMemo(() => (uri ? { uri } : undefined), [uri]);
   const loaded = source?.uri === uri ? source : null;
-  const sharpStyle =
-    loaded && frame && frame.width > 0 && frame.height > 0
-      ? fitSharpImage(frame, loaded)
-      : null;
+  const sharpFit = useMemo(
+    () =>
+      loaded && frame && frame.width > 0 && frame.height > 0
+        ? fitSharpImage(frame, loaded)
+        : null,
+    [frame, loaded],
+  );
 
-  const onLoad = (event: ImageLoadEventData) => {
-    const loadedUri = uri;
-    const { width, height } = event.source;
-    if (!loadedUri || width <= 0 || height <= 0) return;
-    setSource((current) => {
-      if (uriRef.current !== loadedUri) return current;
-      if (
-        current?.uri === loadedUri &&
-        current.width === width &&
-        current.height === height
-      ) {
-        return current;
-      }
-      return { uri: loadedUri, width, height };
-    });
-  };
+  const onLoad = useCallback(
+    (event: ImageLoadEventData) => {
+      const loadedUri = uri;
+      const { width, height } = event.source;
+      if (!loadedUri || width <= 0 || height <= 0) return;
+      setSource((current) => {
+        if (uriRef.current !== loadedUri) return current;
+        if (
+          current?.uri === loadedUri &&
+          current.width === width &&
+          current.height === height
+        ) {
+          return current;
+        }
+        return { uri: loadedUri, width, height };
+      });
+    },
+    [uri],
+  );
 
   return (
     <View
@@ -105,20 +115,26 @@ export function CoverImage({
         });
       }}
     >
-      {uri ? (
+      {uri && imageSource ? (
         <>
-          <Image
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            blurRadius={28}
-            accessibilityElementsHidden
-          />
-          <View style={styles.scrim} pointerEvents="none" />
+          {sharpFit?.needsBackdrop ? (
+            <>
+              <Image
+                source={imageSource}
+                recyclingKey={uri}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                blurRadius={28}
+                accessibilityElementsHidden
+              />
+              <View style={styles.scrim} pointerEvents="none" />
+            </>
+          ) : null}
           <Image
             key={uri}
-            source={{ uri }}
-            style={sharpStyle ?? styles.pending}
+            recyclingKey={uri}
+            source={imageSource}
+            style={sharpFit?.style ?? styles.pending}
             contentFit="cover"
             transition={transition}
             onLoad={onLoad}
@@ -128,7 +144,7 @@ export function CoverImage({
       {children}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   frame: {

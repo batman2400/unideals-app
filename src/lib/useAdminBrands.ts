@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { uploadBrandLogo, type UploadBrandLogoInput } from "@/lib/brandLogoUpload";
+import { asHttpUrl } from "@/lib/httpUrl";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { REQUEST_TIMEOUT_MS, withTimeout } from "@/lib/withTimeout";
 import type { Brand, BrandRow } from "@/types/database";
@@ -97,6 +98,13 @@ export function useAdminBrands(): UseAdminBrandsResult {
         setError(msg);
         return msg;
       }
+      const trimmedWebsite = input.websiteUrl.trim();
+      const websiteUrl = trimmedWebsite ? asHttpUrl(trimmedWebsite) : null;
+      if (trimmedWebsite && !websiteUrl) {
+        const msg = "Enter a valid http(s) website URL.";
+        setError(msg);
+        return msg;
+      }
 
       setSaving(true);
       setError(null);
@@ -116,7 +124,7 @@ export function useAdminBrands(): UseAdminBrandsResult {
             name: input.name.trim(),
             category: input.category || null,
             description: input.description.trim() || null,
-            website_url: input.websiteUrl.trim() || null,
+            website_url: websiteUrl,
             instagram_handle: input.instagramHandle.trim() || null,
             tiktok_handle: input.tiktokHandle.trim() || null,
             logo_url: logoUrl,
@@ -155,6 +163,13 @@ export function useAdminBrands(): UseAdminBrandsResult {
         setError(msg);
         return msg;
       }
+      const trimmedWebsite = input.websiteUrl.trim();
+      const websiteUrl = trimmedWebsite ? asHttpUrl(trimmedWebsite) : null;
+      if (trimmedWebsite && !websiteUrl) {
+        const msg = "Enter a valid http(s) website URL.";
+        setError(msg);
+        return msg;
+      }
 
       setSaving(true);
       setError(null);
@@ -175,7 +190,7 @@ export function useAdminBrands(): UseAdminBrandsResult {
             name: input.name.trim(),
             category: input.category || null,
             description: input.description.trim() || null,
-            website_url: input.websiteUrl.trim() || null,
+            website_url: websiteUrl,
             instagram_handle: input.instagramHandle.trim() || null,
             tiktok_handle: input.tiktokHandle.trim() || null,
             logo_url: logoUrl,

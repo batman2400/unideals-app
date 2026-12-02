@@ -1,3 +1,5 @@
+import { asHttpUrl } from "@/lib/httpUrl";
+
 export const BRAND_CATEGORIES = [
   "Food & Beverage",
   "Fashion & Apparel",
@@ -28,8 +30,15 @@ export function categoryOptionsFor(
   return [...BRAND_CATEGORY_OPTIONS, { value: current, label: current }];
 }
 
-export function validateBrandProfile(input: { name: string }): string | null {
+export function validateBrandProfile(input: {
+  name: string;
+  websiteUrl?: string;
+}): string | null {
   if (!input.name.trim()) return "Brand name is required.";
+  const website = input.websiteUrl?.trim() ?? "";
+  if (website && !asHttpUrl(website)) {
+    return "Enter a valid http(s) website URL.";
+  }
   return null;
 }
 

@@ -3,6 +3,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { asHttpUrl } from "@/lib/httpUrl";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import type { BlogPost, PostRow } from "@/types/database";
 import { mapPost } from "@/types/database";
@@ -127,6 +128,14 @@ export function useAdminBlog(): UseAdminBlogResult {
 
   const createPost = useCallback(
     async (input: BlogPostInput): Promise<string | null> => {
+      const trimmedCover = input.coverImageUrl.trim();
+      const coverImageUrl = trimmedCover ? asHttpUrl(trimmedCover) : null;
+      if (trimmedCover && !coverImageUrl) {
+        const msg = "Cover image URL must be a valid http(s) link.";
+        setError(msg);
+        return msg;
+      }
+
       setSubmitting(true);
       setError(null);
       const { data, error: insertError } = await supabase
@@ -137,7 +146,7 @@ export function useAdminBlog(): UseAdminBlogResult {
             slug: input.slug.trim(),
             excerpt: input.excerpt.trim() || null,
             content: input.content.trim(),
-            cover_image_url: input.coverImageUrl.trim() || null,
+            cover_image_url: coverImageUrl,
             is_published: input.isPublished,
           },
         ])

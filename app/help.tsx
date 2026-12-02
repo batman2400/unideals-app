@@ -68,7 +68,7 @@ export default function HelpScreen() {
         <Button
           label={SUPPORT_EMAIL}
           variant="secondary"
-          onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
+          onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})}
         />
       </View>
 
