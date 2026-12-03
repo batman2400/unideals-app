@@ -362,9 +362,33 @@ export type DealBrandSummary = {
   imageUrl: string | null;
 };
 
-/** Unique brand names from the public deal list, with deal counts. */
-export function uniqueDealBrands(deals: Deal[]): DealBrandSummary[] {
+export type PublicBrandRef = {
+  name: string;
+  logoUrl: string | null;
+};
+
+/**
+ * Approved partners stay in the directory after their deals end.
+ * Live deals only fill the offer count and a fallback image.
+ */
+export function brandDirectory(
+  partners: readonly PublicBrandRef[],
+  deals: readonly Deal[],
+): DealBrandSummary[] {
   const map = new Map<string, DealBrandSummary>();
+
+  for (const partner of partners) {
+    const name = partner.name?.trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (map.has(key)) continue;
+    map.set(key, {
+      name,
+      dealCount: 0,
+      imageUrl: partner.logoUrl,
+    });
+  }
+
   for (const deal of deals) {
     const name = deal.brand?.trim();
     if (!name) continue;
@@ -381,7 +405,64 @@ export function uniqueDealBrands(deals: Deal[]): DealBrandSummary[] {
       });
     }
   }
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  return [...map.values()].sort((a, b) => {
+    const rank = (brand: DealBrandSummary) => (brand.dealCount > 0 ? 0 : 1);
+    const byOffers = rank(a) - rank(b);
+    if (byOffers !== 0) return byOffers;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+/** Unique brand names from the public deal list, with deal counts. */
+export function uniqueDealBrands(deals: Deal[]): DealBrandSummary[] {
+  return brandDirectory([], deals);
+}
+
+export function usePublicBrands(): {
+  brands: PublicBrandRef[];
+  isLoading: boolean;
+  refresh: () => Promise<void>;
+} {
+  const [brands, setBrands] = useState<PublicBrandRef[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const activeRef = useRef(true);
+
+  const load = useCallback(async (): Promise<void> => {
+    try {
+      const { data, error: queryError } = await withTimeout(
+        supabase
+          .from("brands")
+          .select("name, logo_url")
+          .eq("status", "approved")
+          .order("name"),
+        REQUEST_TIMEOUT_MS,
+        "Could not load brands.",
+      );
+
+      if (!activeRef.current || queryError) return;
+
+      const next = ((data ?? []) as { name?: string | null; logo_url?: string | null }[])
+        .map((row) => ({
+          name: String(row.name ?? "").trim(),
+          logoUrl: row.logo_url ?? null,
+        }))
+        .filter((row) => row.name.length > 0);
+      setBrands(next);
+    } finally {
+      if (activeRef.current) setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    activeRef.current = true;
+    void load();
+    return () => {
+      activeRef.current = false;
+    };
+  }, [load]);
+
+  return { brands, isLoading, refresh: load };
 }
 
 export function filterDealBrands(

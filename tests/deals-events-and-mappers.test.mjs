@@ -17,7 +17,7 @@ import {
   resolveFloatingTabBarLayout,
   searchFieldTargetLayout,
 } from "@/lib/tabBar";
-import { filterDeals, filterDealBrands, uniqueDealBrands } from "@/lib/useDeals";
+import { brandDirectory, filterDeals, filterDealBrands, uniqueDealBrands } from "@/lib/useDeals";
 import { filterEvents } from "@/lib/useEvents";
 import {
   computePartnerDealMetrics,
@@ -329,6 +329,22 @@ describe("eventTiming, search filters, and tabBar layout", () => {
     assert.equal(brands[0]?.name, "Alpha");
     assert.equal(brands[0]?.dealCount, 2);
     assert.equal(filterDealBrands(brands, "bet").length, 1);
+    const directory = brandDirectory(
+      [
+        { name: "Zeta", logoUrl: null },
+        { name: "Alpha", logoUrl: "https://cdn.example/alpha.png" },
+      ],
+      [live, soonEarlier, soonLater],
+    );
+    assert.deepEqual(
+      directory.map((brand) => [brand.name, brand.dealCount]),
+      [
+        ["Alpha", 2],
+        ["Beta", 1],
+        ["Zeta", 0],
+      ],
+    );
+    assert.equal(directory[0]?.imageUrl, "https://cdn.example/alpha.png");
     assert.equal(filterEvents([baseEvent], "sliit").length, 1);
   });
 

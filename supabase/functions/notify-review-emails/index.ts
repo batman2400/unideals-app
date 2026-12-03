@@ -1,12 +1,15 @@
 /**
- * Emails admins when a manual student ID or brand application is waiting,
- * and emails plus pushes the applicant when that review is decided.
+ * Emails admins when a student ID, brand application, or campus event is
+ * waiting for review, and emails plus pushes the applicant when a student ID
+ * or brand application is decided.
  *
  * Invoked only by Supabase Database Webhooks using the service-role JWT.
  * Clients must not call this function. Push stays on the existing
  * `deals-events` Android channel so a store build does not need a new one.
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+
+import { adminKey, isWebhookAuthorized } from "../_shared/webhookAuth.ts";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
@@ -44,38 +47,6 @@ function jsonResponse(
     status,
     headers: { "Content-Type": "application/json" },
   });
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  const aBytes = new TextEncoder().encode(a);
-  const bBytes = new TextEncoder().encode(b);
-  const len = Math.max(aBytes.length, bBytes.length);
-  let diff = aBytes.length ^ bBytes.length;
-  for (let i = 0; i < len; i += 1) {
-    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
-  }
-  return diff === 0;
-}
-
-function isAuthorizedRequest(
-  req: Request,
-  serviceKey: string,
-  webhookSecret: string,
-): boolean {
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (authHeader.toLowerCase().startsWith("bearer ")) {
-    const bearer = authHeader.slice(7).trim();
-    if (bearer && constantTimeEqual(bearer, serviceKey)) {
-      return true;
-    }
-  }
-  if (webhookSecret) {
-    const headerSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
-    if (headerSecret && constantTimeEqual(headerSecret, webhookSecret)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function sanitizeHeader(value: string): string {
@@ -120,6 +91,12 @@ function enteredStatus(
   if (type === "INSERT") return true;
   if (type !== "UPDATE" || !oldRecord) return false;
   return asString(oldRecord.status).toLowerCase() !== status;
+}
+
+function verificationReviewStatus(method: string): string | null {
+  if (method === "manual") return "pending";
+  if (method === "email_otp") return "awaiting_confirmation";
+  return null;
 }
 
 function letter(title: string, paragraphs: string[]): string {
@@ -367,21 +344,23 @@ async function handleVerification(
   const userId = asString(record.user_id);
   const reason =
     asString(record.reject_reason) || "Your verification was not approved.";
+  const reviewStatus = verificationReviewStatus(method);
 
   if (
-    method === "manual" &&
-    enteredStatus(payload.type, record, payload.old_record, "pending")
+    reviewStatus &&
+    enteredStatus(payload.type, record, payload.old_record, reviewStatus)
   ) {
     const institution = asString(record.institution_name) || "Not provided";
-    const institutionType = asString(record.institution_type) || "manual";
+    const institutionType = asString(record.institution_type) || method;
     const studentId = asString(record.student_id_number) || "Not provided";
     const contact = asString(record.contact_email) || "Not provided";
+    const queueLabel = method === "email_otp" ? "University email" : "Manual ID";
     const emailError = await sendEmail(resendKey, {
       to: teamInbox,
       subject: "New student ID waiting for review",
       html: letter("A student ID needs review", [
-        "A manual student verification is waiting in the admin queue.",
-        `<strong>Institution:</strong> ${escapeHtml(institution)} (${escapeHtml(institutionType)})<br/><strong>Student ID:</strong> ${escapeHtml(studentId)}<br/><strong>Contact:</strong> ${escapeHtml(contact)}`,
+        "A student verification is waiting in the admin queue.",
+        `<strong>Queue:</strong> ${escapeHtml(queueLabel)}<br/><strong>Institution:</strong> ${escapeHtml(institution)} (${escapeHtml(institutionType)})<br/><strong>Student ID:</strong> ${escapeHtml(studentId)}<br/><strong>Contact:</strong> ${escapeHtml(contact)}`,
         "Open Admin → Verifications in the Uni Deals app or website to approve or reject it.",
       ]),
     });
@@ -392,7 +371,7 @@ async function handleVerification(
   if (
     payload.type === "UPDATE" &&
     payload.old_record &&
-    method === "manual" &&
+    reviewStatus &&
     asString(payload.old_record.status).toLowerCase() !== "approved" &&
     asString(record.status).toLowerCase() === "approved" &&
     userId
@@ -522,6 +501,41 @@ async function handleBrand(
   return jsonResponse({ ok: true, skipped: true, reason: "not_a_review_event" });
 }
 
+async function handleEvent(
+  resendKey: string,
+  teamInbox: string,
+  payload: WebhookPayload,
+): Promise<Response> {
+  const record = payload.record;
+  if (!record) {
+    return jsonResponse({ ok: true, skipped: true, reason: "missing_record" });
+  }
+
+  if (!enteredStatus(payload.type, record, payload.old_record, "pending")) {
+    return jsonResponse({ ok: true, skipped: true, reason: "not_a_review_event" });
+  }
+
+  const title = asString(record.title) || "Untitled event";
+  const when = asString(record.start_time) || "Not provided";
+  const where = record.is_online
+    ? "Online"
+    : asString(record.location_name) || asString(record.location_address) || "Not provided";
+  const host = [asString(record.club_name), asString(record.university_name)]
+    .filter((part) => part.length > 0)
+    .join(" · ") || "Not provided";
+  const emailError = await sendEmail(resendKey, {
+    to: teamInbox,
+    subject: `New event waiting for review: ${clip(title, 80)}`,
+    html: letter("A campus event needs review", [
+      "A student submitted an event and it is waiting in the admin queue.",
+      `<strong>Event:</strong> ${escapeHtml(title)}<br/><strong>When:</strong> ${escapeHtml(when)}<br/><strong>Where:</strong> ${escapeHtml(where)}<br/><strong>Host:</strong> ${escapeHtml(host)}`,
+      "Open Admin → Events in the Uni Deals app or website to approve or reject it.",
+    ]),
+  });
+  if (emailError) return jsonResponse({ error: emailError }, 502);
+  return jsonResponse({ ok: true, emailed: "admin" });
+}
+
 function detail(label: string, value: string): string {
   if (!value) return "";
   return `<strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}`;
@@ -540,7 +554,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Server misconfigured" }, 500);
   }
 
-  if (!isAuthorizedRequest(req, serviceKey, webhookSecret)) {
+  if (!isWebhookAuthorized(req, serviceKey, webhookSecret, supabaseUrl)) {
     return jsonResponse({ error: "Forbidden" }, 403);
   }
 
@@ -552,7 +566,7 @@ Deno.serve(async (req) => {
   }
 
   const teamInbox = Deno.env.get("ADMIN_NOTIFY_EMAIL")?.trim() || DEFAULT_TEAM_INBOX;
-  const supabase = createClient(supabaseUrl, serviceKey, {
+  const supabase = createClient(supabaseUrl, adminKey(serviceKey), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const table = asString(payload.table);
@@ -562,6 +576,9 @@ Deno.serve(async (req) => {
   }
   if (table === "brands") {
     return handleBrand(supabase, resendKey, teamInbox, payload);
+  }
+  if (table === "events") {
+    return handleEvent(resendKey, teamInbox, payload);
   }
 
   return jsonResponse({ ok: true, skipped: true, reason: "unsupported_table" });

@@ -12,7 +12,12 @@ export function BrandResultRow({
   brand: DealBrandSummary;
   onPress: (brand: DealBrandSummary) => void;
 }) {
-  const countLabel = brand.dealCount === 1 ? "1 deal" : `${brand.dealCount} deals`;
+  const countLabel =
+    brand.dealCount === 0
+      ? "No live offers"
+      : brand.dealCount === 1
+        ? "1 deal"
+        : `${brand.dealCount} deals`;
 
   return (
     <Pressable
