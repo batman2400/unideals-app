@@ -6,7 +6,7 @@ Deno Supabase Edge Functions that send Expo push notifications and transactional
 
 | File / dir | Purpose |
 | --- | --- |
-| `notify-review-emails/` | Emails admins on pending manual student verifications and brand applications, and emails + pushes applicants on approval or rejection; see [notify-review-emails/README.md](notify-review-emails/README.md). |
+| `notify-review-emails/` | Emails admins on pending student verifications, brand applications, and event submissions, and emails + pushes applicants on approval or rejection; see [notify-review-emails/README.md](notify-review-emails/README.md). |
 | `notify-students/` | Broadcasts Expo push notifications to all registered student devices when a deal or event becomes `approved`; see [notify-students/README.md](notify-students/README.md). |
 
 ## Key behaviors / dependencies

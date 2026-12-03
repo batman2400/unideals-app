@@ -47,7 +47,8 @@ import { SEARCH_FIELD_HEIGHT, tabBarListBottomPadding } from "@/lib/tabBar";
 import {
   filterDealBrands,
   filterDeals,
-  uniqueDealBrands,
+  brandDirectory,
+  usePublicBrands,
   useDeals,
   type DealBrandSummary,
 } from "@/lib/useDeals";
@@ -157,7 +158,11 @@ export default function SearchScreen() {
     () => [...activeEvents, ...comingSoonEvents],
     [activeEvents, comingSoonEvents],
   );
-  const brands = useMemo(() => uniqueDealBrands(dealPool), [dealPool]);
+  const { brands: partners, refresh: refreshBrands } = usePublicBrands();
+  const brands = useMemo(
+    () => brandDirectory(partners, dealPool),
+    [dealPool, partners],
+  );
 
   const items = useMemo(() => {
     const trimmed = query.trim();
@@ -399,6 +404,7 @@ export default function SearchScreen() {
                 void refreshDeals();
                 void refreshEvents();
                 void refreshPerks();
+                void refreshBrands();
               }}
               tintColor={colors.primary}
             />
@@ -414,6 +420,7 @@ export default function SearchScreen() {
                     void refreshDeals();
                     void refreshEvents();
                     void refreshPerks();
+                    void refreshBrands();
                   }}
                 />
               </View>

@@ -3,7 +3,9 @@
  * event is approved. Invoked only by Supabase Database Webhooks using the
  * service-role JWT — clients must not call this function.
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+
+import { adminKey, isWebhookAuthorized } from "../_shared/webhookAuth.ts";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_CHUNK_SIZE = 100;
@@ -45,38 +47,6 @@ function jsonResponse(
     status,
     headers: { "Content-Type": "application/json" },
   });
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  const aBytes = new TextEncoder().encode(a);
-  const bBytes = new TextEncoder().encode(b);
-  const len = Math.max(aBytes.length, bBytes.length);
-  let diff = aBytes.length ^ bBytes.length;
-  for (let i = 0; i < len; i += 1) {
-    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
-  }
-  return diff === 0;
-}
-
-function isAuthorizedRequest(
-  req: Request,
-  serviceKey: string,
-  webhookSecret: string,
-): boolean {
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (authHeader.toLowerCase().startsWith("bearer ")) {
-    const bearer = authHeader.slice(7).trim();
-    if (bearer && constantTimeEqual(bearer, serviceKey)) {
-      return true;
-    }
-  }
-  if (webhookSecret) {
-    const headerSecret = (req.headers.get("x-webhook-secret") ?? "").trim();
-    if (headerSecret && constantTimeEqual(headerSecret, webhookSecret)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function asString(value: unknown): string {
@@ -157,7 +127,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Server misconfigured" }, 500);
   }
 
-  if (!isAuthorizedRequest(req, serviceKey, webhookSecret)) {
+  if (!isWebhookAuthorized(req, serviceKey, webhookSecret, supabaseUrl)) {
     return jsonResponse({ error: "Forbidden" }, 403);
   }
 
@@ -182,7 +152,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: true, skipped: true, reason: "unsupported_table" });
   }
 
-  const supabase = createClient(supabaseUrl, serviceKey, {
+  const supabase = createClient(supabaseUrl, adminKey(serviceKey), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

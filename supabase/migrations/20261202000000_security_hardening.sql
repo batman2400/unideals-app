@@ -301,7 +301,9 @@ BEGIN
   LOOP
     new_code := 'UD-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
     EXIT WHEN NOT EXISTS (
-      SELECT 1 FROM public.student_redemption_tickets WHERE ticket_code = new_code
+      SELECT 1
+      FROM public.student_redemption_tickets srt
+      WHERE srt.ticket_code = new_code
     );
   END LOOP;
 
@@ -1196,11 +1198,16 @@ GRANT EXECUTE ON FUNCTION public.submit_pending_event(
   TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN
 ) TO authenticated;
 
--- 9. Revoke direct client execute on internal webhook helper if present
+-- 9. Database Webhook triggers call supabase_functions.http_request() as the
+-- role that writes the row. anon cannot call it. authenticated must keep
+-- EXECUTE or student verification and event inserts never reach the mail
+-- functions. The function is not in an exposed API schema.
 DO $$
 BEGIN
   IF to_regprocedure('supabase_functions.http_request()') IS NOT NULL THEN
-    REVOKE ALL ON FUNCTION supabase_functions.http_request() FROM PUBLIC, anon, authenticated;
+    REVOKE ALL ON FUNCTION supabase_functions.http_request() FROM PUBLIC, anon;
+    GRANT EXECUTE ON FUNCTION supabase_functions.http_request()
+      TO postgres, service_role, authenticated;
   END IF;
 END;
 $$;

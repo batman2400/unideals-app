@@ -15,7 +15,7 @@ import { ListSkeleton } from "@/components/ListSkeleton";
 import { slugify } from "@/lib/brandPath";
 import { partitionDeals } from "@/lib/eventTiming";
 import { asRouteId, dealPath } from "@/lib/routeParams";
-import { useDeals } from "@/lib/useDeals";
+import { useDeals, usePublicBrands } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { colors, spacing } from "@/theme";
 
@@ -25,13 +25,22 @@ export default function BrandHubScreen() {
   const { slug: rawSlug } = useLocalSearchParams<{ slug?: string | string[] }>();
   const slug = asRouteId(rawSlug);
   const { deals, isLoading, isRefreshing, error, refresh } = useDeals();
+  const {
+    brands: partners,
+    isLoading: brandsLoading,
+    refresh: refreshBrands,
+  } = usePublicBrands();
   const { savedIds, isLoading: savedLoading, toggleSave } = useSavedDeals();
 
+  const partner = useMemo(
+    () => partners.find((item) => slugify(item.name) === slug) ?? null,
+    [partners, slug],
+  );
   const brandDeals = useMemo(
     () => deals.filter((deal) => slugify(deal.brand) === slug),
     [deals, slug],
   );
-  const brandName = brandDeals[0]?.brand ?? null;
+  const brandName = partner?.name ?? brandDeals[0]?.brand ?? null;
   const { live, comingSoon } = useMemo(
     () => partitionDeals(brandDeals),
     [brandDeals],
@@ -46,7 +55,10 @@ export default function BrandHubScreen() {
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
-          onRefresh={() => void refresh()}
+          onRefresh={() => {
+            void refresh();
+            void refreshBrands();
+          }}
           tintColor={colors.primary}
         />
       }
@@ -57,12 +69,14 @@ export default function BrandHubScreen() {
         <Text style={styles.title}>{brandName || "Brand"}</Text>
         <Text style={styles.subtitle}>
           {brandName
-            ? `Exclusive student discounts from ${brandName} on Uni Deals.`
+            ? live.length + comingSoon.length > 0
+              ? `Exclusive student discounts from ${brandName} on Uni Deals.`
+              : `${brandName} is still a Uni Deals partner. There are no live offers right now.`
             : "This brand hub could not be found."}
         </Text>
       </View>
 
-      {isLoading ? (
+      {isLoading || (brandsLoading && !brandName) ? (
         <View style={styles.pad}>
           <ListSkeleton count={3} />
         </View>
@@ -75,12 +89,21 @@ export default function BrandHubScreen() {
         <View style={styles.pad}>
           <Text style={styles.emptyTitle}>Brand not found</Text>
           <Text style={styles.emptyBody}>
-            That partner is not in the live catalogue yet.
+            That partner is not in the directory.
           </Text>
           <Button label="Browse deals" onPress={() => router.replace("/deals" as Href)} />
         </View>
       ) : (
         <View style={styles.list}>
+          {live.length === 0 && comingSoon.length === 0 ? (
+            <View style={styles.pad}>
+              <Text style={styles.emptyTitle}>No live offers</Text>
+              <Text style={styles.emptyBody}>
+                {brandName} stays in the partner directory. New offers will show up here.
+              </Text>
+              <Button label="Browse deals" onPress={() => router.replace("/deals" as Href)} />
+            </View>
+          ) : null}
           {live.map((deal) => (
             <DealCard
               key={deal.id}
