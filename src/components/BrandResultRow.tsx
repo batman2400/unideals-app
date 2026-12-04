@@ -1,9 +1,11 @@
 import { Image } from "expo-image";
 import { ChevronRight, Store } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { PressableScale } from "@/components/PressableScale";
 import type { DealBrandSummary } from "@/lib/useDeals";
 import { colors, radius, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 export function BrandResultRow({
   brand,
@@ -20,11 +22,12 @@ export function BrandResultRow({
         : `${brand.dealCount} deals`;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${brand.name}, ${countLabel}`}
       onPress={() => onPress(brand)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      scaleTo={motion.pressScale.card}
+      style={styles.row}
     >
       {brand.imageUrl ? (
         <Image
@@ -44,7 +47,7 @@ export function BrandResultRow({
         <Text style={styles.meta}>{countLabel}</Text>
       </View>
       <ChevronRight color={colors.onSurfaceVariant} size={20} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -59,9 +62,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainerLowest,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-  },
-  pressed: {
-    opacity: 0.88,
   },
   thumb: {
     width: 48,

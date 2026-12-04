@@ -7,6 +7,8 @@ import {
   Text,
   View,
 } from "react-native";
+
+import { SheetEnter } from "@/components/SheetEnter";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -161,6 +163,12 @@ export function DateTimeField({
           onRequestClose={() => setIosOpen(false)}
         >
           <Pressable style={styles.backdrop} onPress={() => setIosOpen(false)}>
+            <SheetEnter
+              play={iosOpen}
+              distance={28}
+              scaleFrom={1}
+              style={styles.sheetHost}
+            >
             <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
               <Text style={styles.sheetTitle}>{label}</Text>
               <DateTimePicker
@@ -191,6 +199,7 @@ export function DateTimeField({
                 </Pressable>
               </View>
             </Pressable>
+            </SheetEnter>
           </Pressable>
         </Modal>
       ) : null}
@@ -257,6 +266,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.35)",
     justifyContent: "flex-end",
+  },
+  sheetHost: {
+    alignSelf: "stretch",
   },
   sheet: {
     backgroundColor: colors.surfaceContainerLowest,

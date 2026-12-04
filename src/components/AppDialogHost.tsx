@@ -10,7 +10,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PressableScale } from "@/components/PressableScale";
+import { SheetEnter } from "@/components/SheetEnter";
 import { dismissKeyboard } from "@/lib/autofillKeyboard";
+import { motion } from "@/theme/motion";
 import {
   closeDialog,
   subscribeDialog,
@@ -82,7 +85,12 @@ function DialogCard({
         },
       ]}
     >
-      <View
+      <SheetEnter
+        key={`${request.title}:${request.message ?? ""}:${request.buttons
+          .map((button) => button.text)
+          .join("|")}`}
+        distance={12}
+        scaleFrom={0.96}
         accessibilityRole="alert"
         accessibilityLabel={
           request.message ? `${request.title}. ${request.message}` : request.title
@@ -109,7 +117,7 @@ function DialogCard({
             />
           ))}
         </View>
-      </View>
+      </SheetEnter>
     </Pressable>
   );
 }
@@ -128,16 +136,16 @@ function DialogAction({
       : "primary";
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       onPress={() => closeDialog(button)}
-      style={({ pressed }) => [
+      scaleTo={motion.pressScale.button}
+      style={[
         styles.action,
         stacked ? styles.actionStacked : styles.actionInline,
         tone === "primary" && styles.actionPrimary,
         tone === "destructive" && styles.actionDestructive,
         tone === "cancel" && styles.actionCancel,
-        pressed && styles.actionPressed,
       ]}
     >
       <Text
@@ -150,7 +158,7 @@ function DialogAction({
       >
         {button.text}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -223,9 +231,6 @@ const styles = StyleSheet.create({
   },
   actionCancel: {
     backgroundColor: colors.surfaceContainer,
-  },
-  actionPressed: {
-    opacity: 0.86,
   },
   actionLabel: {
     fontSize: 15,

@@ -416,6 +416,7 @@ export interface BrandRow {
   tiktok_handle: string | null;
   logo_url: string | null;
   location?: string | null;
+  show_in_directory?: boolean | null;
   created_at?: string;
 }
 
@@ -429,6 +430,7 @@ export interface Brand {
   tiktokHandle: string | null;
   logoUrl: string | null;
   location: string | null;
+  showInDirectory: boolean;
 }
 
 export function mapBrand(row: BrandRow): Brand {
@@ -442,6 +444,7 @@ export function mapBrand(row: BrandRow): Brand {
     tiktokHandle: row.tiktok_handle,
     logoUrl: row.logo_url,
     location: row.location ?? null,
+    showInDirectory: row.show_in_directory !== false,
   };
 }
 

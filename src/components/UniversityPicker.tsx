@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Search, X } from "lucide-react-native";
+import { Check, Search, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   FlatList,
@@ -13,7 +13,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PressableScale } from "@/components/PressableScale";
+import { RotatingChevron } from "@/components/RotatingChevron";
+import { SheetEnter } from "@/components/SheetEnter";
 import { dismissKeyboard } from "@/lib/autofillKeyboard";
+import { motion } from "@/theme/motion";
 
 import { TAB_BAR_OUTER_HEIGHT, floatingTabBarBottomOffset } from "@/lib/tabBar";
 import {
@@ -91,7 +95,7 @@ export function UniversityPicker({
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={
           displayName ? `${label}, ${displayName}` : "Search your university"
@@ -100,7 +104,8 @@ export function UniversityPicker({
           setQuery("");
           setOpen(true);
         }}
-        style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+        scaleTo={motion.pressScale.chip}
+        style={styles.trigger}
       >
         <View style={styles.triggerCopy}>
           <Text
@@ -110,8 +115,12 @@ export function UniversityPicker({
             {displayName || "Search your university"}
           </Text>
         </View>
-        <ChevronDown color={colors.onSurfaceVariant} size={18} />
-      </Pressable>
+        <RotatingChevron
+          open={open}
+          color={colors.onSurfaceVariant}
+          size={18}
+        />
+      </PressableScale>
       {domainHint ? <Text style={styles.hint}>{domainHint}</Text> : null}
 
       <Modal
@@ -127,7 +136,10 @@ export function UniversityPicker({
             style={StyleSheet.absoluteFill}
             onPress={close}
           />
-          <View
+          <SheetEnter
+            play={open}
+            distance={36}
+            scaleFrom={1}
             style={[
               styles.sheetWrap,
               { marginBottom: tabClearance, height: sheetHeight },
@@ -275,7 +287,7 @@ export function UniversityPicker({
                 );
               }}
             />
-          </View>
+          </SheetEnter>
         </View>
       </Modal>
     </View>

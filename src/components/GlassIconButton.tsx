@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { GlassSurface } from "@/components/GlassSurface";
+import { PressableScale } from "@/components/PressableScale";
 import { MIN_TAP_TARGET } from "@/theme";
+import { motion } from "@/theme/motion";
 
 /** Round glass button for header actions (saved deals and similar). */
 export function GlassIconButton({
@@ -15,11 +17,12 @@ export function GlassIconButton({
   children: ReactNode;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      scaleTo={motion.pressScale.icon}
+      style={styles.button}
     >
       <GlassSurface
         variant="light"
@@ -28,7 +31,7 @@ export function GlassIconButton({
         style={StyleSheet.absoluteFill}
       />
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -38,8 +41,5 @@ const styles = StyleSheet.create({
     height: MIN_TAP_TARGET,
     alignItems: "center",
     justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

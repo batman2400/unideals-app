@@ -28,10 +28,7 @@ import { validateLocation } from "@/lib/maps";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import { useUnsavedChangesGuard } from "@/lib/useUnsavedChangesGuard";
 import { colors, radius, spacing } from "@/theme";
-import {
-  IMAGE_UPLOAD_TIMEOUT_MESSAGE,
-  IMAGE_UPLOAD_TIMEOUT_MS,
-} from "@/lib/withTimeout";
+import { REQUEST_TIMEOUT_MS } from "@/lib/withTimeout";
 import {
   EVENT_AUDIENCE_OPTIONS,
   EVENT_CATEGORY_OPTIONS,
@@ -60,6 +57,49 @@ function withTimeout<T>(
   return Promise.race([Promise.resolve(promiseLike), timeout]).finally(() => {
     if (timer) clearTimeout(timer);
   });
+}
+
+const RECENT_SUBMIT_MS = 15 * 60 * 1000;
+
+/** True when this user already has a matching event from a submit that may have landed. */
+async function ownRecentEvent(
+  organizerId: string,
+  title: string,
+  startIso: string,
+): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - RECENT_SUBMIT_MS).toISOString();
+    const { data, error } = await withTimeout(
+      supabase
+        .from("events")
+        .select("id")
+        .eq("organizer_id", organizerId)
+        .eq("title", title)
+        .eq("start_time", startIso)
+        .gte("created_at", since)
+        .limit(1),
+      REQUEST_TIMEOUT_MS,
+    );
+    if (error) return false;
+    return Array.isArray(data) && data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** The save request can finish after the screen has given up. Look again before inserting a second copy. */
+async function waitForOwnRecentEvent(
+  organizerId: string,
+  title: string,
+  startIso: string,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (await ownRecentEvent(organizerId, title, startIso)) return true;
+    if (attempt < 5) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+  return false;
 }
 
 function explainSubmitError(error: unknown): string {
@@ -94,9 +134,13 @@ export default function CreateEventScreen() {
   const [publishAt, setPublishAt] = useState<Date | null>(null);
   const [image, setImage] = useState<PickedImage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStage, setSubmitStage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const inFlightRef = useRef(false);
+  const pendingAttemptRef = useRef<{ title: string; startIso: string } | null>(
+    null,
+  );
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const isDirty = useMemo(
@@ -134,7 +178,7 @@ export default function CreateEventScreen() {
       targetAudience,
     ],
   );
-  useUnsavedChangesGuard(isDirty);
+  const allowLeave = useUnsavedChangesGuard(isDirty);
 
   const resetForm = useCallback(() => {
     setTitle("");
@@ -202,35 +246,52 @@ export default function CreateEventScreen() {
       }
     }
 
+    const organizerId = user.id;
+    const attempt = { title: title.trim(), startIso: startAt.toISOString() };
+    const retryingSameAttempt =
+      pendingAttemptRef.current?.title === attempt.title &&
+      pendingAttemptRef.current?.startIso === attempt.startIso;
+
+    const markSubmitted = () => {
+      pendingAttemptRef.current = null;
+      allowLeave();
+      setSuccess(true);
+      resetForm();
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    };
+
     inFlightRef.current = true;
     setIsSubmitting(true);
 
+    let saveStarted = false;
     try {
       // The screen already holds the signed-in user. Calling auth.getUser()
       // here waits on the auth lock and can hang on repeat submits. The
       // server sets the real organizer from the session anyway.
-      const organizerId = user.id;
       if (!organizerId) {
         throw new Error("You must be signed in to submit an event.");
       }
 
+      if (retryingSameAttempt) {
+        setSubmitStage("Checking whether it was saved…");
+        if (await ownRecentEvent(organizerId, attempt.title, attempt.startIso)) {
+          markSubmitted();
+          return;
+        }
+      }
+
       let coverImageUrl: string | null = null;
       if (image) {
+        setSubmitStage("Uploading image…");
         try {
-          const uploaded = await withTimeout(
-            uploadEventImage({
-              uri: image.uri,
-              userId: organizerId,
-              mimeType: image.mimeType,
-              fileSize: image.fileSize,
-            }),
-            IMAGE_UPLOAD_TIMEOUT_MS,
-          );
+          const uploaded = await uploadEventImage({
+            uri: image.uri,
+            userId: organizerId,
+            mimeType: image.mimeType,
+            fileSize: image.fileSize,
+          });
           coverImageUrl = uploaded.publicUrl;
         } catch (uploadErr) {
-          if (uploadErr instanceof SubmitTimeoutError) {
-            throw new Error(IMAGE_UPLOAD_TIMEOUT_MESSAGE);
-          }
           const uploadMessage = toErrorMessage(
             uploadErr,
             "Could not upload cover image.",
@@ -261,6 +322,9 @@ export default function CreateEventScreen() {
         p_external_registration_url: registrationUrl,
       };
 
+      pendingAttemptRef.current = attempt;
+      saveStarted = true;
+      setSubmitStage("Submitting event…");
       const { error: rpcError } = await withTimeout(
         supabase.rpc("submit_pending_event", rpcArgs),
       );
@@ -293,14 +357,29 @@ export default function CreateEventScreen() {
         throw rpcError;
       }
 
-      setSuccess(true);
-      resetForm();
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      markSubmitted();
     } catch (caught) {
+      if (saveStarted) {
+        const saved =
+          caught instanceof SubmitTimeoutError
+            ? await waitForOwnRecentEvent(
+                organizerId,
+                attempt.title,
+                attempt.startIso,
+              )
+            : await ownRecentEvent(organizerId, attempt.title, attempt.startIso);
+        if (saved) {
+          markSubmitted();
+          return;
+        }
+      } else if (!retryingSameAttempt) {
+        pendingAttemptRef.current = null;
+      }
       setError(explainSubmitError(caught));
     } finally {
       inFlightRef.current = false;
       setIsSubmitting(false);
+      setSubmitStage("");
     }
   }, [
     user,
@@ -319,6 +398,7 @@ export default function CreateEventScreen() {
     targetAudience,
     externalRegistrationUrl,
     resetForm,
+    allowLeave,
   ]);
 
   return (
@@ -470,7 +550,9 @@ export default function CreateEventScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Button
-          label={isSubmitting ? "Submitting…" : "Submit for Review"}
+          label={
+            isSubmitting ? submitStage || "Submitting…" : "Submit for Review"
+          }
           loading={isSubmitting}
           onPress={() => void handleSubmit()}
         />

@@ -1,10 +1,21 @@
 import { Clock, Heart, Store, Tag } from "lucide-react-native";
-import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
 import { CoverImage } from "@/components/CoverImage";
 import { GlassChip } from "@/components/GlassChip";
 import { GlassSurface } from "@/components/GlassSurface";
+import { PressableScale } from "@/components/PressableScale";
+import { useReducedMotion } from "@/lib/useReducedMotion";
+import { motion } from "@/theme/motion";
 import {
   formatLaunchRelative,
   isComingSoonDeal,
@@ -35,9 +46,38 @@ export function SaveDealButton({
 }) {
   const isOverlay = variant === "overlay";
   const iconColor = saved || isOverlay ? colors.white : colors.primary;
+  const reduced = useReducedMotion();
+  const savedProgress = useSharedValue(saved ? 1 : 0);
+  const pop = useSharedValue(1);
+  const wasSaved = useRef(saved);
+
+  useEffect(() => {
+    savedProgress.value = withTiming(saved ? 1 : 0, {
+      duration: reduced ? 0 : 180,
+      easing: motion.easeOut,
+    });
+    if (saved && !wasSaved.current && !reduced) {
+      pop.value = withSequence(
+        withTiming(0.72, { duration: 70 }),
+        withSpring(1, motion.popSpring),
+      );
+    }
+    wasSaved.current = saved;
+  }, [pop, reduced, saved, savedProgress]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      savedProgress.value,
+      [0, 1],
+      [colors.surfaceContainer, colors.primary],
+    ),
+  }));
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pop.value }],
+  }));
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={saved ? "Remove from saved" : "Save deal"}
       hitSlop={isOverlay ? 8 : 6}
@@ -46,11 +86,10 @@ export function SaveDealButton({
         event.stopPropagation?.();
         onPress();
       }}
-      style={({ pressed }) => [
+      scaleTo={motion.pressScale.icon}
+      style={[
         styles.saveBtn,
         isOverlay ? styles.saveBtnOverlaySize : styles.saveBtnCardSize,
-        !isOverlay && (saved ? styles.saveBtnSaved : styles.saveBtnIdle),
-        pressed && styles.saveBtnPressed,
         disabled && styles.saveBtnDisabled,
       ]}
     >
@@ -60,14 +99,21 @@ export function SaveDealButton({
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
         />
-      ) : null}
-      <Heart
-        size={16}
-        color={iconColor}
-        fill={saved ? iconColor : "transparent"}
-        strokeWidth={2.2}
-      />
-    </Pressable>
+      ) : (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.saveBtnFill, fillStyle]}
+        />
+      )}
+      <Animated.View style={popStyle}>
+        <Heart
+          size={16}
+          color={iconColor}
+          fill={saved ? iconColor : "transparent"}
+          strokeWidth={2.2}
+        />
+      </Animated.View>
+    </PressableScale>
   );
 }
 
@@ -154,11 +200,12 @@ export const DealCard = memo(function DealCard({
   const tagline = launchLabel ?? (terms || dealTagline(deal));
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${offer} at ${deal.brand}`}
       onPress={() => onPress?.(deal)}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      scaleTo={motion.pressScale.card}
+      style={styles.card}
     >
       <CoverImage uri={deal.imageUrl}>
         {!deal.imageUrl ? (
@@ -192,7 +239,7 @@ export const DealCard = memo(function DealCard({
           {tagline}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 });
 
@@ -204,9 +251,6 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceVariant,
     overflow: "hidden",
   },
-  pressed: {
-    opacity: 0.9,
-  },
   footerTop: {
     flexDirection: "row",
     alignItems: "center",
@@ -217,6 +261,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  saveBtnFill: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: radius.pill,
   },
   saveBtnCardSize: {
     width: 32,
@@ -225,15 +278,6 @@ const styles = StyleSheet.create({
   saveBtnOverlaySize: {
     width: MIN_TAP_TARGET,
     height: MIN_TAP_TARGET,
-  },
-  saveBtnIdle: {
-    backgroundColor: colors.surfaceContainer,
-  },
-  saveBtnSaved: {
-    backgroundColor: colors.primary,
-  },
-  saveBtnPressed: {
-    opacity: 0.85,
   },
   saveBtnDisabled: {
     opacity: 0.5,

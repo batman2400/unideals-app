@@ -27,6 +27,7 @@ import {
   tabBarHideSlack,
   type MeasuredLayout,
 } from "@/lib/tabBar";
+import { motion } from "@/theme/motion";
 
 export type SearchScope = "all" | "deals" | "events" | "brands" | "perks";
 
@@ -63,7 +64,8 @@ const TabBarMotionContext = createContext<TabBarMotionContextValue | null>(
 const morphEasing = Easing.bezier(0.22, 1, 0.36, 1);
 
 /** How long the pill takes to leave or return. */
-const TAB_BAR_TOGGLE_MS = 180;
+const TAB_BAR_TOGGLE_MS = motion.tabBarMs;
+const tabBarEasing = motion.easeOut;
 /** Always show the pill once the list is this close to the top. */
 const TAB_BAR_TOP_REVEAL = 12;
 /** Downward travel, in px, before the pill hides. */
@@ -93,9 +95,13 @@ function revealTabBar(
   collapseTarget.value = 0;
   layoutLock.value = layoutLock.value + 1;
   const ticket = layoutLock.value;
-  collapsed.value = withTiming(0, { duration: TAB_BAR_TOGGLE_MS }, () => {
-    if (layoutLock.value === ticket) layoutLock.value = 0;
-  });
+  collapsed.value = withTiming(
+    0,
+    { duration: TAB_BAR_TOGGLE_MS, easing: tabBarEasing },
+    () => {
+      if (layoutLock.value === ticket) layoutLock.value = 0;
+    },
+  );
 }
 
 /** Show the pill even if a hide animation is in progress. Used at the top and on refresh. */
@@ -108,7 +114,10 @@ function forceShowTabBar(
   collapseTarget.value = 0;
   layoutLock.value = 0;
   if (collapsed.value > 0) {
-    collapsed.value = withTiming(0, { duration: TAB_BAR_TOGGLE_MS });
+    collapsed.value = withTiming(0, {
+      duration: TAB_BAR_TOGGLE_MS,
+      easing: tabBarEasing,
+    });
   }
 }
 
@@ -122,9 +131,13 @@ function concealTabBar(
   collapseTarget.value = 1;
   layoutLock.value = layoutLock.value + 1;
   const ticket = layoutLock.value;
-  collapsed.value = withTiming(1, { duration: TAB_BAR_TOGGLE_MS }, () => {
-    if (layoutLock.value === ticket) layoutLock.value = 0;
-  });
+  collapsed.value = withTiming(
+    1,
+    { duration: TAB_BAR_TOGGLE_MS, easing: tabBarEasing },
+    () => {
+      if (layoutLock.value === ticket) layoutLock.value = 0;
+    },
+  );
 }
 
 function tabHref(name: string): Href {

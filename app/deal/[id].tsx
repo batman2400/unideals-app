@@ -136,6 +136,9 @@ export default function DealDetailScreen() {
     Boolean(showVerificationWall && isAuthenticated),
   );
 
+  const revealedAfterLoad = useRef(false);
+  if (isLoading && !deal) revealedAfterLoad.current = true;
+
   if (isLoading && !deal) {
     return (
       <DetailScreen>
@@ -148,7 +151,7 @@ export default function DealDetailScreen() {
 
   if (error || !deal) {
     return (
-      <DetailScreen>
+      <DetailScreen enter={revealedAfterLoad.current}>
         <View style={styles.centered}>
           <Text style={styles.errorTitle}>Deal not found</Text>
           <Text style={styles.errorBody}>
@@ -192,7 +195,7 @@ export default function DealDetailScreen() {
     termLines.length > 0 || Boolean(note) || scheduleFacts.length > 0;
 
   return (
-    <DetailScreen>
+    <DetailScreen enter={revealedAfterLoad.current}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{

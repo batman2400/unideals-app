@@ -1,13 +1,9 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, StyleSheet, Text, type ViewStyle } from "react-native";
 
+import { PressableScale } from "@/components/PressableScale";
 import { dismissKeyboard } from "@/lib/autofillKeyboard";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -31,7 +27,7 @@ export function Button({
   const isInactive = disabled || loading;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ disabled: isInactive, busy: loading }}
       disabled={isInactive}
@@ -39,11 +35,12 @@ export function Button({
         dismissKeyboard();
         onPress();
       }}
-      style={({ pressed }) => [
+      scaleTo={motion.pressScale.button}
+      style={[
         styles.base,
         variantContainer[variant],
-        pressed && !isInactive && styles.pressed,
         isInactive && styles.inactive,
+        loading && styles.busy,
         style,
       ]}
     >
@@ -52,10 +49,9 @@ export function Button({
           color={variant === "primary" ? colors.onPrimary : colors.primary}
           size="small"
         />
-      ) : (
-        <Text style={[styles.label, variantLabel[variant]]}>{label}</Text>
-      )}
-    </Pressable>
+      ) : null}
+      <Text style={[styles.label, variantLabel[variant]]}>{label}</Text>
+    </PressableScale>
   );
 }
 
@@ -68,11 +64,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  pressed: {
-    opacity: 0.85,
-  },
   inactive: {
     opacity: 0.5,
+  },
+  busy: {
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   label: {
     fontSize: 15,

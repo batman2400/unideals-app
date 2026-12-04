@@ -8,6 +8,7 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -41,10 +42,12 @@ function BrandCard({
   brand,
   onEdit,
   onDelete,
+  onToggleDirectory,
 }: {
   brand: Brand;
   onEdit: () => void;
   onDelete: () => void;
+  onToggleDirectory: (showInDirectory: boolean) => void;
 }) {
   return (
     <View style={styles.card}>
@@ -73,6 +76,23 @@ function BrandCard({
             </Text>
           ) : null}
         </View>
+      </View>
+      <View style={styles.directoryRow}>
+        <View style={styles.directoryCopy}>
+          <Text style={styles.directoryLabel}>Student directory</Text>
+          <Text style={styles.directoryHint}>
+            {brand.showInDirectory
+              ? "Shown on brand lists and brand pages"
+              : "Hidden from students. The partner account stays active."}
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel={`Show ${brand.name} in the student directory`}
+          value={brand.showInDirectory}
+          onValueChange={onToggleDirectory}
+          trackColor={{ false: colors.outlineVariant, true: colors.primaryContainer }}
+          thumbColor={brand.showInDirectory ? colors.primary : colors.surfaceContainerHighest}
+        />
       </View>
       <View style={styles.actions}>
         <Pressable
@@ -116,6 +136,7 @@ export default function AdminBrandsScreen() {
     refresh,
     createBrand,
     updateBrand,
+    setShowInDirectory,
     deleteBrand,
   } = useAdminBrands();
 
@@ -128,6 +149,7 @@ export default function AdminBrandsScreen() {
   const [instagramHandle, setInstagramHandle] = useState("");
   const [tiktokHandle, setTiktokHandle] = useState("");
   const [logo, setLogo] = useState<PickedImage | null>(null);
+  const [showInDirectory, setShowInDirectoryForm] = useState(true);
 
   const canSave = useMemo(() => name.trim().length > 0, [name]);
 
@@ -140,6 +162,7 @@ export default function AdminBrandsScreen() {
     setInstagramHandle("");
     setTiktokHandle("");
     setLogo(null);
+    setShowInDirectoryForm(true);
   };
 
   const openCreate = () => {
@@ -156,6 +179,7 @@ export default function AdminBrandsScreen() {
     setInstagramHandle(brand.instagramHandle ?? "");
     setTiktokHandle(brand.tiktokHandle ?? "");
     setLogo(null);
+    setShowInDirectoryForm(brand.showInDirectory);
     setModalOpen(true);
   };
 
@@ -174,6 +198,7 @@ export default function AdminBrandsScreen() {
       tiktokHandle,
       logo,
       existingLogoUrl: editing?.logoUrl ?? null,
+      showInDirectory,
     };
 
     void (async () => {
@@ -245,6 +270,9 @@ export default function AdminBrandsScreen() {
           <BrandCard
             brand={item}
             onEdit={() => openEdit(item)}
+            onToggleDirectory={(next) => {
+              void setShowInDirectory(item.id, next);
+            }}
             onDelete={() => {
               showDialog(
                 "Delete brand?",
@@ -334,6 +362,21 @@ export default function AdminBrandsScreen() {
               onChange={setLogo}
               aspect={[1, 1]}
             />
+            <View style={styles.directoryRow}>
+              <View style={styles.directoryCopy}>
+                <Text style={styles.directoryLabel}>Show in student directory</Text>
+                <Text style={styles.directoryHint}>
+                  Turn this off for test accounts. They stay approved and can still sign in.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Show in student directory"
+                value={showInDirectory}
+                onValueChange={setShowInDirectoryForm}
+                trackColor={{ false: colors.outlineVariant, true: colors.primaryContainer }}
+                thumbColor={showInDirectory ? colors.primary : colors.surfaceContainerHighest}
+              />
+            </View>
             <View style={styles.modalActions}>
               <Button
                 label="Cancel"
@@ -475,6 +518,25 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 13,
     lineHeight: 18,
+    color: colors.onSurfaceVariant,
+  },
+  directoryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  directoryCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  directoryLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onBackground,
+  },
+  directoryHint: {
+    fontSize: 12,
+    lineHeight: 16,
     color: colors.onSurfaceVariant,
   },
   actions: {

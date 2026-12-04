@@ -60,7 +60,7 @@ function fitSharpImage(frame: Size, image: Size) {
 export const CoverImage = memo(function CoverImage({
   uri,
   style,
-  transition = 180,
+  transition = 260,
   children,
 }: CoverImageProps) {
   const uriRef = useRef(uri);

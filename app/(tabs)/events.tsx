@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { CalendarDays, Plus } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { PressableScale } from "@/components/PressableScale";
 import { EmptyState } from "@/components/EmptyState";
 import { EventCard } from "@/components/EventCard";
 import { FilterChipRow } from "@/components/FilterBar";
@@ -28,7 +28,10 @@ import {
 } from "@/context/TabBarMotionContext";
 import { partitionEvents, splitLiveEvents } from "@/lib/eventTiming";
 import { asScheduleParam, eventPath } from "@/lib/routeParams";
+import { useSwapFade } from "@/lib/useSwapFade";
+import { useTabEnterStyle } from "@/lib/useTabEnterStyle";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
+import { motion } from "@/theme/motion";
 import { useEvents } from "@/lib/useEvents";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
 import { EVENT_CATEGORY_OPTIONS, type CampusEvent } from "@/types/database";
@@ -55,6 +58,10 @@ export default function EventsScreen() {
   const [scheduleTab, setScheduleTab] = useState<ScheduleTab>("all");
   useRevealTabBar(`${scheduleTab}:${activeCategory}`);
   const tabInset = useTabBarScreenInset(insets.bottom);
+  const enterStyle = useTabEnterStyle();
+  const fadeStyle = useSwapFade(
+    isLoading ? "loading" : `${scheduleTab}:${activeCategory}`,
+  );
 
   useEffect(() => {
     const schedule = asScheduleParam(params.schedule);
@@ -117,24 +124,23 @@ export default function EventsScreen() {
         styles.root,
         { paddingTop: insets.top, overflow: "hidden" },
         tabInset,
+        enterStyle,
       ]}
     >
       <GlassBackdrop />
       <View style={styles.stickyHeader}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>Events</Text>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Submit an Event"
             onPress={() => router.push("/create-event" as Href)}
-            style={({ pressed }) => [
-              styles.submitChip,
-              pressed && styles.pressed,
-            ]}
+            scaleTo={motion.pressScale.chip}
+            style={styles.submitChip}
           >
             <Plus color={colors.onPrimary} size={16} />
             <Text style={styles.submitChipLabel}>Submit</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <SearchEntryRow
@@ -161,10 +167,12 @@ export default function EventsScreen() {
       </View>
 
       {isLoading ? (
-        <ListSkeleton count={4} />
+        <Animated.View style={[styles.list, fadeStyle]}>
+          <ListSkeleton count={4} />
+        </Animated.View>
       ) : (
         <Animated.FlatList
-          style={styles.list}
+          style={[styles.list, fadeStyle]}
           data={filteredEvents}
           keyExtractor={(event) => event.id}
           onScroll={onScroll}
@@ -301,8 +309,5 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.error,
     marginBottom: spacing.sm,
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

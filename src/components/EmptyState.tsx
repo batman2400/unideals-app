@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { colors, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 export function EmptyState({
   icon,
@@ -14,13 +17,19 @@ export function EmptyState({
   body?: string;
   children?: ReactNode;
 }) {
+  const reduced = useReducedMotion();
   return (
-    <View style={styles.block}>
+    <Animated.View
+      entering={
+        reduced ? undefined : FadeIn.duration(motion.fadeMs).easing(motion.easeOut)
+      }
+      style={styles.block}
+    >
       <View style={styles.iconWrap}>{icon}</View>
       <Text style={styles.title}>{title}</Text>
       {body ? <Text style={styles.body}>{body}</Text> : null}
       {children ? <View style={styles.actions}>{children}</View> : null}
-    </View>
+    </Animated.View>
   );
 }
 

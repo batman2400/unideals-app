@@ -1,5 +1,5 @@
 import type { ViewInstance } from "react-native";
-import { Check, ChevronDown } from "lucide-react-native";
+import { Check } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import {
   Modal,
@@ -13,7 +13,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassSurface } from "@/components/GlassSurface";
+import { PressableScale } from "@/components/PressableScale";
+import { RotatingChevron } from "@/components/RotatingChevron";
+import { SheetEnter } from "@/components/SheetEnter";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 export interface FilterDropdownOption<T extends string> {
   value: T;
@@ -69,30 +73,29 @@ export function FilterDropdown<T extends string>({
 
   return (
     <>
-      <Pressable
-        ref={triggerRef}
-        accessibilityRole="button"
-        accessibilityLabel={`${accessibilityLabel}, ${selected?.menuLabel ?? selected?.label ?? ""}`}
-        accessibilityState={{ expanded: anchor !== null }}
-        hitSlop={6}
-        onPress={open}
-        style={({ pressed }) => [
-          styles.trigger,
-          active && styles.triggerActive,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text
-          style={[styles.triggerLabel, active && styles.triggerLabelActive]}
-          numberOfLines={1}
+      <View ref={triggerRef} collapsable={false}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`${accessibilityLabel}, ${selected?.menuLabel ?? selected?.label ?? ""}`}
+          accessibilityState={{ expanded: anchor !== null }}
+          hitSlop={6}
+          onPress={open}
+          scaleTo={motion.pressScale.chip}
+          style={[styles.trigger, active && styles.triggerActive]}
         >
-          {selected?.label ?? ""}
-        </Text>
-        <ChevronDown
-          color={active ? colors.onPrimary : colors.onSurfaceVariant}
-          size={14}
-        />
-      </Pressable>
+          <Text
+            style={[styles.triggerLabel, active && styles.triggerLabelActive]}
+            numberOfLines={1}
+          >
+            {selected?.label ?? ""}
+          </Text>
+          <RotatingChevron
+            open={anchor !== null}
+            color={active ? colors.onPrimary : colors.onSurfaceVariant}
+            size={14}
+          />
+        </PressableScale>
+      </View>
 
       <Modal
         visible={anchor !== null}
@@ -107,7 +110,9 @@ export function FilterDropdown<T extends string>({
           onPress={close}
         />
         {anchor ? (
-          <View
+          <SheetEnter
+            distance={-8}
+            scaleFrom={0.96}
             style={[
               styles.menu,
               {
@@ -150,7 +155,7 @@ export function FilterDropdown<T extends string>({
               );
             })}
             </GlassSurface>
-          </View>
+          </SheetEnter>
         ) : null}
       </Modal>
     </>
@@ -172,9 +177,6 @@ const styles = StyleSheet.create({
   triggerActive: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
-  },
-  pressed: {
-    opacity: 0.85,
   },
   triggerLabel: {
     fontSize: 13,

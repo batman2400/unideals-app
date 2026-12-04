@@ -1,15 +1,30 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { FadeSwap } from "@/components/FadeSwap";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { colors, radius, spacing } from "@/theme";
 
-/** Page shell with the same mint glow as the home screen. */
-export function DetailScreen({ children }: { children: ReactNode }) {
+/**
+ * Page shell with the same mint glow as the home screen.
+ * `enter` fades the body in. Use it when this screen replaces a spinner,
+ * not on the first push — the stack already slides that one in.
+ */
+export function DetailScreen({
+  children,
+  enter = false,
+}: {
+  children: ReactNode;
+  enter?: boolean;
+}) {
   return (
     <View style={styles.screen}>
       <GlassBackdrop />
-      {children}
+      {enter ? (
+        <FadeSwap style={styles.fill}>{children}</FadeSwap>
+      ) : (
+        <View style={styles.fill}>{children}</View>
+      )}
     </View>
   );
 }
@@ -114,6 +129,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  fill: {
+    flex: 1,
   },
   hero: {
     marginHorizontal: spacing.lg,

@@ -13,6 +13,7 @@ import {
   SEARCH_CHIP_HEIGHT,
 } from "@/lib/tabBar";
 import { colors, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -37,10 +38,12 @@ export function SearchChip({
       accessibilityLabel="Search"
       onPressIn={() => {
         if (onSearch) return;
-        scale.value = withTiming(0.96, { duration: 90 });
+        scale.value = withTiming(motion.pressScale.chip, {
+          duration: motion.pressInMs,
+        });
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, { damping: 16, stiffness: 240 });
+        scale.value = withSpring(1, motion.pressSpring);
       }}
       onPress={() => {
         if (onSearch) return;
@@ -72,6 +75,7 @@ export function SearchChip({
 
 const styles = StyleSheet.create({
   chip: {
+    zIndex: 2,
     height: SEARCH_CHIP_HEIGHT,
     width: SEARCH_CHIP_EXPANDED_WIDTH,
     flexDirection: "row",

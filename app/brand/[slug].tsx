@@ -27,18 +27,31 @@ export default function BrandHubScreen() {
   const { deals, isLoading, isRefreshing, error, refresh } = useDeals();
   const {
     brands: partners,
+    hiddenBrandNames,
     isLoading: brandsLoading,
     refresh: refreshBrands,
   } = usePublicBrands();
   const { savedIds, isLoading: savedLoading, toggleSave } = useSavedDeals();
 
+  const hidden = useMemo(
+    () =>
+      !brandsLoading &&
+      hiddenBrandNames.some((name) => slugify(name) === slug),
+    [brandsLoading, hiddenBrandNames, slug],
+  );
   const partner = useMemo(
-    () => partners.find((item) => slugify(item.name) === slug) ?? null,
-    [partners, slug],
+    () =>
+      brandsLoading || hidden
+        ? null
+        : (partners.find((item) => slugify(item.name) === slug) ?? null),
+    [brandsLoading, hidden, partners, slug],
   );
   const brandDeals = useMemo(
-    () => deals.filter((deal) => slugify(deal.brand) === slug),
-    [deals, slug],
+    () =>
+      brandsLoading || hidden
+        ? []
+        : deals.filter((deal) => slugify(deal.brand) === slug),
+    [brandsLoading, deals, hidden, slug],
   );
   const brandName = partner?.name ?? brandDeals[0]?.brand ?? null;
   const { live, comingSoon } = useMemo(

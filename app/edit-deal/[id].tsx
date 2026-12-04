@@ -274,7 +274,7 @@ export default function EditDealScreen() {
     setError(null);
     setSuccess(null);
 
-    if (!user || !brandName) {
+    if (!user || !brandId || !brandName) {
       setError(brandError ?? PARTNER_BRAND_REQUIRED_MESSAGE);
       return;
     }
@@ -484,7 +484,9 @@ export default function EditDealScreen() {
           Update your offer details for {brandName || "your brand"}.
         </Text>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error || brandError ? (
+          <Text style={styles.error}>{error ?? brandError}</Text>
+        ) : null}
         {success ? <Text style={styles.success}>{success}</Text> : null}
 
         <FormField
@@ -600,6 +602,7 @@ export default function EditDealScreen() {
         <Button
           label={isSaving ? "Saving…" : "Save Changes"}
           loading={isSaving}
+          disabled={!brandId || !brandName}
           onPress={() => void handleSubmit()}
         />
         <Button

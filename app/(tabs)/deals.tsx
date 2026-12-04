@@ -29,6 +29,8 @@ import {
 } from "@/context/TabBarMotionContext";
 import { partitionDeals } from "@/lib/eventTiming";
 import { asScheduleParam, dealPath, perkPath } from "@/lib/routeParams";
+import { useSwapFade } from "@/lib/useSwapFade";
+import { useTabEnterStyle } from "@/lib/useTabEnterStyle";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
 import { useDeals } from "@/lib/useDeals";
 import { useSavedDeals } from "@/lib/useSavedDeals";
@@ -78,6 +80,13 @@ export default function DealsScreen() {
   const [perkCategory, setPerkCategory] = useState("All");
   useRevealTabBar(`${catalogue}:${scheduleTab}:${activeCategory}:${perkCategory}`);
   const tabInset = useTabBarScreenInset(insets.bottom);
+  const enterStyle = useTabEnterStyle();
+  const listLoading = catalogue === "perks" ? perksLoading : isLoading;
+  const fadeStyle = useSwapFade(
+    listLoading
+      ? "loading"
+      : `${catalogue}:${scheduleTab}:${activeCategory}:${perkCategory}`,
+  );
 
   useEffect(() => {
     const schedule = asScheduleParam(params.schedule);
@@ -175,6 +184,7 @@ export default function DealsScreen() {
         styles.root,
         { paddingTop: insets.top, overflow: "hidden" },
         tabInset,
+        enterStyle,
       ]}
     >
       <GlassBackdrop />
@@ -235,10 +245,12 @@ export default function DealsScreen() {
 
       {catalogue === "perks" ? (
         perksLoading ? (
-          <ListSkeleton count={4} />
+          <Animated.View style={[styles.list, fadeStyle]}>
+            <ListSkeleton count={4} />
+          </Animated.View>
         ) : (
           <Animated.FlatList
-            style={styles.list}
+            style={[styles.list, fadeStyle]}
             data={filteredPerks}
             keyExtractor={(perk) => perk.id}
             onScroll={onScroll}
@@ -291,10 +303,12 @@ export default function DealsScreen() {
           />
         )
       ) : isLoading ? (
-        <ListSkeleton count={4} />
+        <Animated.View style={[styles.list, fadeStyle]}>
+          <ListSkeleton count={4} />
+        </Animated.View>
       ) : (
         <Animated.FlatList
-          style={styles.list}
+          style={[styles.list, fadeStyle]}
           data={filteredDeals}
           keyExtractor={(deal) => String(deal.id)}
           onScroll={onScroll}

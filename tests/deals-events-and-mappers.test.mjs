@@ -101,6 +101,21 @@ describe("database mappers and lifecycle helpers", () => {
       logo_url: null,
     });
     assert.equal(brand.location, null);
+    assert.equal(brand.showInDirectory, true);
+    assert.equal(
+      mapBrand({
+        id: "b2",
+        name: "Hidden",
+        category: null,
+        description: null,
+        website_url: null,
+        instagram_handle: null,
+        tiktok_handle: null,
+        logo_url: null,
+        show_in_directory: false,
+      }).showInDirectory,
+      false,
+    );
 
     const stats = mapPartnerDealStats({
       deal_id: 7,
@@ -345,6 +360,21 @@ describe("eventTiming, search filters, and tabBar layout", () => {
       ],
     );
     assert.equal(directory[0]?.imageUrl, "https://cdn.example/alpha.png");
+    const withoutHidden = brandDirectory(
+      [
+        { name: "Alpha", logoUrl: null },
+        { name: "Spa Ceylon", logoUrl: null },
+      ],
+      [live, soonEarlier, soonLater, { ...baseDeal, id: 99, brand: "Spa Ceylon" }],
+      ["Spa Ceylon"],
+    );
+    assert.deepEqual(
+      withoutHidden.map((brand) => [brand.name, brand.dealCount]),
+      [
+        ["Alpha", 2],
+        ["Beta", 1],
+      ],
+    );
     assert.equal(filterEvents([baseEvent], "sliit").length, 1);
   });
 

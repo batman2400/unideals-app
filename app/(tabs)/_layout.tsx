@@ -14,6 +14,8 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarHideOnKeyboard: false,
         sceneStyle: styles.scene,
+        // Each tab fades itself in. A navigator animation would also move
+        // the floating pill, which should stay put.
         animation: "none",
       }}
     >

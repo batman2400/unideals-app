@@ -1,8 +1,10 @@
 import { Calendar, Globe, MapPin } from "lucide-react-native";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { CoverImage } from "@/components/CoverImage";
+import { PressableScale } from "@/components/PressableScale";
+import { motion } from "@/theme/motion";
 import {
   formatEventWhen,
   formatLaunchRelative,
@@ -20,11 +22,12 @@ export const EventCard = memo(function EventCard({ event, onPress }: EventCardPr
   const comingSoon = isComingSoonEvent(event);
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={event.title}
       onPress={() => onPress?.(event)}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      scaleTo={motion.pressScale.card}
+      style={styles.card}
     >
       <CoverImage uri={event.coverImageUrl}>
         {!event.coverImageUrl ? (
@@ -74,7 +77,7 @@ export const EventCard = memo(function EventCard({ event, onPress }: EventCardPr
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 });
 
@@ -85,9 +88,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.surfaceVariant,
     overflow: "hidden",
-  },
-  pressed: {
-    opacity: 0.9,
   },
   imageFallback: {
     ...StyleSheet.absoluteFill,

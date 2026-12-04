@@ -1,6 +1,7 @@
 import * as Linking from "expo-linking";
 import { useLocalSearchParams } from "expo-router";
 import { Calendar, Clock, Globe, Users } from "lucide-react-native";
+import { useRef } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -83,6 +84,9 @@ export default function EventDetailScreen() {
   const insets = useSafeAreaInsets();
   const { event, isLoading, error, refresh } = useEvent(id);
 
+  const revealedAfterLoad = useRef(false);
+  if (isLoading && !event) revealedAfterLoad.current = true;
+
   if (isLoading && !event) {
     return (
       <DetailScreen>
@@ -95,7 +99,7 @@ export default function EventDetailScreen() {
 
   if (error || !event) {
     return (
-      <DetailScreen>
+      <DetailScreen enter={revealedAfterLoad.current}>
         <View style={styles.centered}>
           <Text style={styles.errorTitle}>Event unavailable</Text>
           <Text style={styles.errorBody}>
@@ -119,7 +123,7 @@ export default function EventDetailScreen() {
     .join(" · ");
 
   return (
-    <DetailScreen>
+    <DetailScreen enter={revealedAfterLoad.current}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{

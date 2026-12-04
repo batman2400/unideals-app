@@ -12,10 +12,13 @@ import {
   type TextInputProps,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppleSignInButton } from "@/components/AppleSignInButton";
 import { Button } from "@/components/Button";
+import { FadeSwap } from "@/components/FadeSwap";
+import { PressableScale } from "@/components/PressableScale";
 import { KeyboardFormScroll, requestKeyboardScroll } from "@/components/KeyboardForm";
 import {
   AuthDivider,
@@ -28,7 +31,10 @@ import {
   validatePasswordStrength,
 } from "@/lib/passwordPolicy";
 import { dismissKeyboard, inferAutofillKind, noteAutofillChange } from "@/lib/autofillKeyboard";
+import { useEqualSegment, useSegmentLabelStyle } from "@/lib/useEqualSegment";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 type Tab = "signin" | "signup";
 
@@ -58,6 +64,9 @@ export default function LoginScreen() {
   const passwordRef = useRef<TextInputInstance>(null);
 
   const isSignUp = tab === "signup";
+  const reducedMotion = useReducedMotion();
+  const { onLayout: onTabLayout, progress: tabProgress, thumbStyle } =
+    useEqualSegment(isSignUp ? 1 : 0, 2, spacing.xs);
   const isBusy = isSubmitting || isGoogleSubmitting || isAppleSubmitting;
   const showAppleSignIn = Platform.OS === "ios" && appleAvailable;
 
@@ -233,7 +242,7 @@ export default function LoginScreen() {
         { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.xxl },
       ]}
     >
-        <View style={styles.brandBlock}>
+        <FadeSwap style={styles.brandBlock}>
           <Image
             accessibilityLabel="Uni Deals logo"
             source={require("../../assets/logo.png")}
@@ -246,32 +255,41 @@ export default function LoginScreen() {
           <Text style={styles.tagline}>
             Student discounts, verified and ready to use.
           </Text>
-        </View>
+        </FadeSwap>
 
-        <View style={styles.tabs}>
-          <Pressable
+        <FadeSwap delay={40}>
+        <View style={styles.tabs} onLayout={onTabLayout}>
+          <Animated.View pointerEvents="none" style={[styles.tabThumb, thumbStyle]} />
+          <PressableScale
             accessibilityRole="tab"
             accessibilityState={{ selected: !isSignUp }}
             onPress={() => switchTab("signin")}
-            style={[styles.tab, !isSignUp && styles.tabActive]}
+            scaleTo={motion.pressScale.chip}
+            style={styles.tab}
           >
-            <Text style={[styles.tabLabel, !isSignUp && styles.tabLabelActive]}>
-              Sign in
-            </Text>
-          </Pressable>
-          <Pressable
+            <AuthTabLabel index={0} progress={tabProgress} label="Sign in" />
+          </PressableScale>
+          <PressableScale
             accessibilityRole="tab"
             accessibilityState={{ selected: isSignUp }}
             onPress={() => switchTab("signup")}
-            style={[styles.tab, isSignUp && styles.tabActive]}
+            scaleTo={motion.pressScale.chip}
+            style={styles.tab}
           >
-            <Text style={[styles.tabLabel, isSignUp && styles.tabLabelActive]}>
-              Create account
-            </Text>
-          </Pressable>
+            <AuthTabLabel
+              index={1}
+              progress={tabProgress}
+              label="Create account"
+            />
+          </PressableScale>
         </View>
+        </FadeSwap>
 
-        <View style={styles.form}>
+        <FadeSwap delay={80} style={styles.form}>
+        <Animated.View
+          layout={reducedMotion ? undefined : LinearTransition.duration(220)}
+          style={styles.form}
+        >
           {showAppleSignIn ? (
             <AppleSignInButton
               onPress={() => {
@@ -287,7 +305,11 @@ export default function LoginScreen() {
           <AuthDivider />
 
           {isSignUp ? (
-            <>
+            <Animated.View
+              entering={reducedMotion ? undefined : FadeIn.duration(180)}
+              exiting={reducedMotion ? undefined : FadeOut.duration(120)}
+              style={styles.signupFields}
+            >
               <Field
                 inputRef={nameRef}
                 icon={<User color={colors.onSurfaceVariant} size={18} />}
@@ -314,7 +336,7 @@ export default function LoginScreen() {
                 blurOnSubmit={false}
                 onSubmitEditing={() => emailRef.current?.focus()}
               />
-            </>
+            </Animated.View>
           ) : null}
 
           <Field
@@ -363,11 +385,33 @@ export default function LoginScreen() {
           />
 
           {isSignUp ? (
-            <Text style={styles.disclaimer}>{PASSWORD_HINT}</Text>
+            <Animated.Text
+              entering={reducedMotion ? undefined : FadeIn.duration(180)}
+              exiting={reducedMotion ? undefined : FadeOut.duration(120)}
+              style={styles.disclaimer}
+            >
+              {PASSWORD_HINT}
+            </Animated.Text>
           ) : null}
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+          {error ? (
+            <Animated.Text
+              key={error}
+              entering={reducedMotion ? undefined : FadeIn.duration(160)}
+              style={styles.error}
+            >
+              {error}
+            </Animated.Text>
+          ) : null}
+          {notice ? (
+            <Animated.Text
+              key={notice}
+              entering={reducedMotion ? undefined : FadeIn.duration(160)}
+              style={styles.notice}
+            >
+              {notice}
+            </Animated.Text>
+          ) : null}
 
           <Button
             label={isSignUp ? "Create account" : "Sign in"}
@@ -378,21 +422,33 @@ export default function LoginScreen() {
           />
 
           {!isSignUp ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void handleForgotPassword()}
-              style={styles.forgot}
+            <Animated.View
+              entering={reducedMotion ? undefined : FadeIn.duration(180)}
+              exiting={reducedMotion ? undefined : FadeOut.duration(120)}
             >
-              <Text style={styles.forgotLabel}>Forgot password?</Text>
-            </Pressable>
+              <PressableScale
+                accessibilityRole="button"
+                onPress={() => void handleForgotPassword()}
+                scaleTo={1}
+                opacityTo={0.55}
+                style={styles.forgot}
+              >
+                <Text style={styles.forgotLabel}>Forgot password?</Text>
+              </PressableScale>
+            </Animated.View>
           ) : (
-            <Text style={styles.disclaimer}>
+            <Animated.Text
+              entering={reducedMotion ? undefined : FadeIn.duration(180)}
+              exiting={reducedMotion ? undefined : FadeOut.duration(120)}
+              style={styles.disclaimer}
+            >
               After you sign up, verify from Profile with a university email OTP
               for instant access, or upload a student ID for review. Verification
               is valid for 12 months.
-            </Text>
+            </Animated.Text>
           )}
-        </View>
+        </Animated.View>
+        </FadeSwap>
     </KeyboardFormScroll>
   );
 }
@@ -467,6 +523,26 @@ function Field({
   );
 }
 
+function AuthTabLabel({
+  index,
+  progress,
+  label,
+}: {
+  index: number;
+  progress: ReturnType<typeof useEqualSegment>["progress"];
+  label: string;
+}) {
+  const colorStyle = useSegmentLabelStyle(
+    progress,
+    index,
+    colors.primary,
+    colors.onSurfaceVariant,
+  );
+  return (
+    <Animated.Text style={[styles.tabLabel, colorStyle]}>{label}</Animated.Text>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -506,24 +582,30 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.surfaceContainer,
   },
+  tabThumb: {
+    position: "absolute",
+    top: spacing.xs,
+    bottom: spacing.xs,
+    left: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceContainerLowest,
+  },
   tab: {
     flex: 1,
+    zIndex: 1,
     minHeight: MIN_TAP_TARGET - 8,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
   },
-  tabActive: {
-    backgroundColor: colors.surfaceContainerLowest,
-  },
   tabLabel: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "700",
+    textAlign: "center",
     color: colors.onSurfaceVariant,
   },
-  tabLabelActive: {
-    color: colors.primary,
-    fontWeight: "700",
+  signupFields: {
+    gap: spacing.md,
   },
   form: {
     gap: spacing.md,

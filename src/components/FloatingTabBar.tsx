@@ -20,6 +20,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FloatingTabBarBackground } from "@/components/FloatingTabBarBackground";
 import { SearchChip } from "@/components/SearchChip";
 import { useTabBarMotion } from "@/context/TabBarMotionContext";
+import { useReducedMotion } from "@/lib/useReducedMotion";
+import { motion } from "@/theme/motion";
 import {
   TAB_BAR_OUTER_HEIGHT,
   TAB_BAR_PILL_PADDING,
@@ -99,7 +101,8 @@ export function FloatingTabBar({
 
   useEffect(() => {
     keyboardVisible.value = withTiming(keyboardOpen ? 1 : 0, {
-      duration: 180,
+      duration: motion.tabBarMs,
+      easing: motion.easeOut,
     });
     // Closing the keyboard returns the pill. A list the user had scrolled
     // must not keep it hidden after the keyboard is gone. This must not take
@@ -107,7 +110,10 @@ export function FloatingTabBar({
     // a pull-down could only refresh.
     if (keyboardWasOpen.current && !keyboardOpen) {
       collapseTarget.value = 0;
-      collapsed.value = withTiming(0, { duration: 180 });
+      collapsed.value = withTiming(0, {
+        duration: motion.tabBarMs,
+        easing: motion.easeOut,
+      });
       lastScrollY.value = -1;
     }
     keyboardWasOpen.current = keyboardOpen;
@@ -154,6 +160,52 @@ export function FloatingTabBar({
     />
   );
 
+  const reduced = useReducedMotion();
+  const focusedSlot = BASE_TAB_ORDER.indexOf(
+    focusedName as (typeof BASE_TAB_ORDER)[number],
+  );
+  const highlightX = useSharedValue(
+    focusedSlot >= 0 ? tabSlotX(focusedSlot, barLayout) : TAB_BAR_PILL_PADDING,
+  );
+  const highlightOpacity = useSharedValue(onSearch ? 0 : 1);
+
+  const { pillWidth, searchWidth, gap } = barLayout;
+
+  useEffect(() => {
+    if (focusedSlot < 0 || onSearch) {
+      highlightOpacity.value = withTiming(0, {
+        duration: reduced ? 0 : 140,
+        easing: motion.easeOut,
+      });
+      return;
+    }
+    const nextX = tabSlotX(focusedSlot, { pillWidth, searchWidth, gap });
+    if (reduced) {
+      highlightX.value = nextX;
+      highlightOpacity.value = 1;
+      return;
+    }
+    highlightX.value = withSpring(nextX, motion.segmentSpring);
+    highlightOpacity.value = withTiming(1, {
+      duration: 160,
+      easing: motion.easeOut,
+    });
+  }, [
+    focusedSlot,
+    gap,
+    highlightOpacity,
+    highlightX,
+    onSearch,
+    pillWidth,
+    reduced,
+    searchWidth,
+  ]);
+
+  const highlightStyle = useAnimatedStyle(() => ({
+    opacity: highlightOpacity.value,
+    transform: [{ translateX: highlightX.value }],
+  }));
+
   return (
     <Animated.View
       animatedProps={wrapAnimatedProps}
@@ -169,6 +221,19 @@ export function FloatingTabBar({
       ]}
     >
       <FloatingTabBarBackground />
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.selection,
+          {
+            top: (TAB_BAR_OUTER_HEIGHT - barLayout.pillHeight) / 2,
+            width: barLayout.pillWidth,
+            height: barLayout.pillHeight,
+            borderRadius: barLayout.pillHeight / 2,
+          },
+          highlightStyle,
+        ]}
+      />
       {baseTabs[0] ? renderTab(baseTabs[0]) : null}
       {baseTabs[1] ? renderTab(baseTabs[1]) : null}
       <SearchChip onSearch={onSearch} width={barLayout.searchWidth} />
@@ -176,6 +241,19 @@ export function FloatingTabBar({
       {baseTabs[3] ? renderTab(baseTabs[3]) : null}
     </Animated.View>
   );
+}
+
+function tabSlotX(
+  orderIndex: number,
+  layout: { pillWidth: number; searchWidth: number; gap: number },
+) {
+  const visual = orderIndex < 2 ? orderIndex : orderIndex + 1;
+  let x = TAB_BAR_PILL_PADDING;
+  for (let slot = 0; slot < visual; slot += 1) {
+    const width = slot === 2 ? layout.searchWidth : layout.pillWidth;
+    x += width + layout.gap;
+  }
+  return x;
 }
 
 function TabItem({
@@ -229,10 +307,12 @@ function TabItem({
         right: tapSlack,
       }}
       onPressIn={() => {
-        scale.value = withTiming(0.94, { duration: 90 });
+        scale.value = withTiming(motion.pressScale.tab, {
+          duration: motion.pressInMs,
+        });
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, { damping: 16, stiffness: 240 });
+        scale.value = withSpring(1, motion.pressSpring);
       }}
       onPress={() => {
         if (onSearch) {
@@ -250,7 +330,6 @@ function TabItem({
       }}
       style={[
         styles.pill,
-        focused && styles.pillFocused,
         {
           width: pillWidth,
           height: pillHeight,
@@ -285,14 +364,18 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
+  selection: {
+    position: "absolute",
+    zIndex: 1,
+    left: 0,
+    backgroundColor: "rgba(175, 239, 221, 0.75)",
+  },
   pill: {
+    zIndex: 2,
     flexShrink: 1,
     minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "transparent",
-  },
-  pillFocused: {
-    backgroundColor: "rgba(175, 239, 221, 0.75)",
   },
 });

@@ -8,10 +8,13 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronDown } from "lucide-react-native";
 
+import { PressableScale } from "@/components/PressableScale";
+import { RotatingChevron } from "@/components/RotatingChevron";
+import { SheetEnter } from "@/components/SheetEnter";
 import { floatingTabBarScrollPadding } from "@/lib/tabBar";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -42,14 +45,19 @@ export function Select<T extends string>({
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+        scaleTo={motion.pressScale.chip}
+        style={styles.trigger}
       >
         <Text style={styles.triggerText}>{selectedLabel}</Text>
-        <ChevronDown color={colors.onSurfaceVariant} size={18} />
-      </Pressable>
+        <RotatingChevron
+          open={open}
+          color={colors.onSurfaceVariant}
+          size={18}
+        />
+      </PressableScale>
 
       <Modal
         visible={open}
@@ -62,6 +70,12 @@ export function Select<T extends string>({
           style={[styles.backdrop, { paddingBottom: sheetBottom }]}
           onPress={() => setOpen(false)}
         >
+          <SheetEnter
+            play={open}
+            distance={28}
+            scaleFrom={1}
+            style={styles.sheetHost}
+          >
           <Pressable style={styles.sheet} onPress={() => undefined}>
             <Text style={styles.sheetTitle}>{label}</Text>
             <FlatList
@@ -92,6 +106,7 @@ export function Select<T extends string>({
               }}
             />
           </Pressable>
+          </SheetEnter>
         </Pressable>
       </Modal>
     </View>
@@ -120,9 +135,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  pressed: {
-    opacity: 0.9,
-  },
   triggerText: {
     flex: 1,
     fontSize: 15,
@@ -133,6 +145,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.35)",
     justifyContent: "flex-end",
+  },
+  sheetHost: {
+    alignSelf: "stretch",
   },
   sheet: {
     maxHeight: "70%",

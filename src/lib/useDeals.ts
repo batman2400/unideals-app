@@ -370,18 +370,26 @@ export type PublicBrandRef = {
 /**
  * Approved partners stay in the directory after their deals end.
  * Live deals only fill the offer count and a fallback image.
+ * `hiddenNames` are approved brands with show_in_directory off. A live deal
+ * under one of those names must not put the brand back on the list.
  */
 export function brandDirectory(
   partners: readonly PublicBrandRef[],
   deals: readonly Deal[],
+  hiddenNames: readonly string[] = [],
 ): DealBrandSummary[] {
+  const hidden = new Set(
+    hiddenNames
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name.length > 0),
+  );
   const map = new Map<string, DealBrandSummary>();
 
   for (const partner of partners) {
     const name = partner.name?.trim();
     if (!name) continue;
     const key = name.toLowerCase();
-    if (map.has(key)) continue;
+    if (hidden.has(key) || map.has(key)) continue;
     map.set(key, {
       name,
       dealCount: 0,
@@ -393,6 +401,7 @@ export function brandDirectory(
     const name = deal.brand?.trim();
     if (!name) continue;
     const key = name.toLowerCase();
+    if (hidden.has(key)) continue;
     const existing = map.get(key);
     if (existing) {
       existing.dealCount += 1;
@@ -419,36 +428,95 @@ export function uniqueDealBrands(deals: Deal[]): DealBrandSummary[] {
   return brandDirectory([], deals);
 }
 
+type ApprovedBrandRow = {
+  name?: string | null;
+  logo_url?: string | null;
+  show_in_directory?: boolean | null;
+};
+
+function splitDirectoryBrands(rows: readonly ApprovedBrandRow[]): {
+  brands: PublicBrandRef[];
+  hiddenBrandNames: string[];
+} {
+  const brands: PublicBrandRef[] = [];
+  const hiddenBrandNames: string[] = [];
+  for (const row of rows) {
+    const name = String(row.name ?? "").trim();
+    if (!name) continue;
+    if (row.show_in_directory === false) {
+      hiddenBrandNames.push(name);
+      continue;
+    }
+    brands.push({ name, logoUrl: row.logo_url ?? null });
+  }
+  return { brands, hiddenBrandNames };
+}
+
 export function usePublicBrands(): {
   brands: PublicBrandRef[];
+  hiddenBrandNames: string[];
   isLoading: boolean;
   refresh: () => Promise<void>;
 } {
   const [brands, setBrands] = useState<PublicBrandRef[]>([]);
+  const [hiddenBrandNames, setHiddenBrandNames] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const activeRef = useRef(true);
 
   const load = useCallback(async (): Promise<void> => {
     try {
-      const { data, error: queryError } = await withTimeout(
-        supabase
-          .from("brands")
-          .select("name, logo_url")
-          .eq("status", "approved")
-          .order("name"),
+      const listed = supabase
+        .from("brands")
+        .select("name, logo_url, show_in_directory")
+        .eq("status", "approved")
+        .order("name");
+      let { data, error: queryError } = await withTimeout(
+        listed,
         REQUEST_TIMEOUT_MS,
         "Could not load brands.",
       );
 
+      if (
+        queryError &&
+        /show_in_directory/i.test(queryError.message ?? "")
+      ) {
+        const fallback = await withTimeout(
+          supabase
+            .from("brands")
+            .select("name, logo_url")
+            .eq("status", "approved")
+            .order("name"),
+          REQUEST_TIMEOUT_MS,
+          "Could not load brands.",
+        );
+        data = fallback.data as typeof data;
+        queryError = fallback.error;
+      }
+
       if (!activeRef.current || queryError) return;
 
-      const next = ((data ?? []) as { name?: string | null; logo_url?: string | null }[])
-        .map((row) => ({
-          name: String(row.name ?? "").trim(),
-          logoUrl: row.logo_url ?? null,
-        }))
-        .filter((row) => row.name.length > 0);
-      setBrands(next);
+      const next = splitDirectoryBrands((data ?? []) as ApprovedBrandRow[]);
+      let fromRpc: string[] = [];
+      try {
+        const hidden = await withTimeout(
+          supabase.rpc("hidden_directory_brand_names"),
+          REQUEST_TIMEOUT_MS,
+          "Could not load brands.",
+        );
+        if (!hidden.error) {
+          fromRpc = ((hidden.data ?? []) as { name?: string | null }[])
+            .map((row) => String(row.name ?? "").trim())
+            .filter((name) => name.length > 0);
+        }
+      } catch {
+        fromRpc = [];
+      }
+      if (!activeRef.current) return;
+      const hiddenBrandNames = [
+        ...new Set([...next.hiddenBrandNames, ...fromRpc]),
+      ];
+      setBrands(next.brands);
+      setHiddenBrandNames(hiddenBrandNames);
     } finally {
       if (activeRef.current) setIsLoading(false);
     }
@@ -462,7 +530,7 @@ export function usePublicBrands(): {
     };
   }, [load]);
 
-  return { brands, isLoading, refresh: load };
+  return { brands, hiddenBrandNames, isLoading, refresh: load };
 }
 
 export function filterDealBrands(

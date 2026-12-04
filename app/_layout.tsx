@@ -3,7 +3,7 @@ import { Stack, useRouter, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   SafeAreaProvider,
@@ -156,7 +156,14 @@ function NavigationGuard() {
   }, [isAuthenticated, isLoading, isPasswordRecovery, role, router]);
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: styles.content }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: styles.content,
+        animation: Platform.OS === "android" ? "slide_from_right" : "default",
+        gestureEnabled: true,
+      }}
+    >
       {/* Login must be first available when signed out — not reset-password. */}
       <Stack.Protected guard={!isAuthenticated}>
         <Stack.Screen name="(auth)" />

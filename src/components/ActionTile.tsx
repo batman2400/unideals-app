@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { PressableScale } from "@/components/PressableScale";
 import { MIN_TAP_TARGET, colors, radius, spacing } from "@/theme";
+import { motion } from "@/theme/motion";
 
 interface ActionTileProps {
   label: string;
@@ -11,17 +13,18 @@ interface ActionTileProps {
 
 export function ActionTile({ label, icon, onPress }: ActionTileProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      scaleTo={motion.pressScale.card}
+      style={styles.tile}
     >
       <View style={styles.iconWrap}>{icon}</View>
       <Text style={styles.label} numberOfLines={2}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -39,11 +42,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainerLowest,
     borderWidth: 1,
     borderColor: colors.surfaceVariant,
-  },
-  pressed: {
-    opacity: 0.85,
-    borderColor: colors.primary,
-    backgroundColor: colors.surfaceContainerLow,
   },
   iconWrap: {
     width: 48,

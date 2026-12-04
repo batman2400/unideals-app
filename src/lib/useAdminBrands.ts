@@ -21,6 +21,7 @@ export interface BrandInput {
   tiktokHandle: string;
   logo?: Omit<UploadBrandLogoInput, "brandName"> | null;
   existingLogoUrl?: string | null;
+  showInDirectory?: boolean;
 }
 
 export interface UseAdminBrandsResult {
@@ -33,6 +34,7 @@ export interface UseAdminBrandsResult {
   refresh: () => Promise<void>;
   createBrand: (input: BrandInput) => Promise<string | null>;
   updateBrand: (id: string, input: BrandInput) => Promise<string | null>;
+  setShowInDirectory: (id: string, showInDirectory: boolean) => Promise<string | null>;
   deleteBrand: (id: string) => Promise<string | null>;
 }
 
@@ -128,6 +130,7 @@ export function useAdminBrands(): UseAdminBrandsResult {
             instagram_handle: input.instagramHandle.trim() || null,
             tiktok_handle: input.tiktokHandle.trim() || null,
             logo_url: logoUrl,
+            show_in_directory: input.showInDirectory !== false,
           },
         ]);
 
@@ -194,6 +197,7 @@ export function useAdminBrands(): UseAdminBrandsResult {
             instagram_handle: input.instagramHandle.trim() || null,
             tiktok_handle: input.tiktokHandle.trim() || null,
             logo_url: logoUrl,
+            show_in_directory: input.showInDirectory !== false,
           })
           .eq("id", id);
 
@@ -220,6 +224,39 @@ export function useAdminBrands(): UseAdminBrandsResult {
       }
     },
     [load],
+  );
+
+  const setShowInDirectory = useCallback(
+    async (id: string, showInDirectory: boolean): Promise<string | null> => {
+      setSaving(true);
+      setError(null);
+      const { error: updateError } = await supabase
+        .from("brands")
+        .update({ show_in_directory: showInDirectory })
+        .eq("id", id);
+
+      if (!activeRef.current) return null;
+      setSaving(false);
+
+      if (updateError) {
+        const msg = toErrorMessage(updateError, "Failed to update directory visibility.");
+        setError(msg);
+        return msg;
+      }
+
+      setBrands((current) =>
+        current.map((brand) =>
+          brand.id === id ? { ...brand, showInDirectory } : brand,
+        ),
+      );
+      setMessage(
+        showInDirectory
+          ? "Brand is visible in the student directory."
+          : "Brand is hidden from the student directory.",
+      );
+      return null;
+    },
+    [],
   );
 
   const deleteBrand = useCallback(
@@ -257,6 +294,7 @@ export function useAdminBrands(): UseAdminBrandsResult {
     refresh: () => load(true),
     createBrand,
     updateBrand,
+    setShowInDirectory,
     deleteBrand,
   };
 }

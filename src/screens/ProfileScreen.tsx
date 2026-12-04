@@ -25,6 +25,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
+import { PressableScale } from "@/components/PressableScale";
 import { useKeyboardScroll } from "@/components/KeyboardForm";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { StudentIdCard } from "@/components/StudentIdCard";
@@ -32,7 +33,9 @@ import { VerificationPanel } from "@/components/VerificationPanel";
 import { useAuth } from "@/context/AuthContext";
 import { useTabBarScreenInset } from "@/context/TabBarMotionContext";
 import { showDialog } from "@/lib/appDialog";
+import { useTabEnterStyle } from "@/lib/useTabEnterStyle";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
+import { motion } from "@/theme/motion";
 import {
   applicationSubtitle,
   useBrandApplication,
@@ -78,6 +81,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   // Settings is a short page. Keep the pill pinned so Sign out can always
   // scroll clear of it, on a small phone and with the student pass expanded.
   const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0, true);
+  const enterStyle = useTabEnterStyle();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [verificationFormOpen, setVerificationFormOpen] = useState(false);
   const showBecomePartner = role === "student" && !isVerified;
@@ -134,7 +138,9 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
   }, [signOut]);
 
   return (
-    <Animated.View style={[styles.screen, { overflow: "hidden" }, tabInset]}>
+    <Animated.View
+      style={[styles.screen, { overflow: "hidden" }, tabInset, enterStyle]}
+    >
     <GlassBackdrop topOffset={insets.top} />
     <View style={[styles.statusCover, { height: insets.top }]} />
     <ScrollView
@@ -176,10 +182,11 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
         />
       ) : role === "partner" ? (
         <View style={styles.identityRow}>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Brand profile"
             onPress={() => router.push("/partner/brand" as Href)}
+            scaleTo={motion.pressScale.icon}
             style={styles.brandLogoButton}
           >
             {partnerBrand.logoUrl ? (
@@ -195,7 +202,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
                 </Text>
               </View>
             )}
-          </Pressable>
+          </PressableScale>
 
           <View style={styles.identityText}>
             <Text style={styles.name} numberOfLines={2}>
@@ -213,10 +220,11 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
         </View>
       ) : (
         <View style={styles.identityRow}>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Edit profile"
             onPress={() => router.push("/edit-profile" as Href)}
+            scaleTo={motion.pressScale.icon}
             style={styles.avatarButton}
           >
             {avatarUrl ? (
@@ -235,7 +243,7 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
             <View style={styles.editBadge}>
               <Pencil color={colors.primary} size={12} />
             </View>
-          </Pressable>
+          </PressableScale>
 
           <View style={styles.identityText}>
             <Text style={styles.name} numberOfLines={1}>
@@ -373,22 +381,19 @@ export function ProfileScreen({ extraSections }: ProfileScreenProps) {
         ]}
       />
 
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel="Sign out"
         disabled={isSigningOut}
         onPress={handleSignOut}
-        style={({ pressed }) => [
-          styles.signOut,
-          pressed && !isSigningOut && styles.signOutPressed,
-          isSigningOut && styles.signOutDisabled,
-        ]}
+        scaleTo={motion.pressScale.button}
+        style={[styles.signOut, isSigningOut && styles.signOutDisabled]}
       >
         <LogOut color={colors.error} size={18} />
         <Text style={styles.signOutLabel}>
           {isSigningOut ? "Signing out…" : "Sign out"}
         </Text>
-      </Pressable>
+      </PressableScale>
     </ScrollView>
     </Animated.View>
   );
@@ -547,9 +552,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-  },
-  signOutPressed: {
-    backgroundColor: colors.surfaceContainerLow,
   },
   signOutDisabled: {
     opacity: 0.6,

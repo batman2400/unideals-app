@@ -1,7 +1,9 @@
 import { memo } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 
 import { PerkLogo } from "@/components/PerkLogo";
+import { PressableScale } from "@/components/PressableScale";
+import { motion } from "@/theme/motion";
 import {
   formatVerifiedOn,
   officialHttpsUrl,
@@ -29,15 +31,12 @@ export const PerkCard = memo(function PerkCard({
 
   return (
     <View style={[styles.card, carousel && styles.carousel]}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={perk.providerName}
         onPress={onPress}
-        style={({ pressed }) => [
-          styles.body,
-          carousel && styles.carouselBody,
-          pressed && styles.pressed,
-        ]}
+        scaleTo={motion.pressScale.card}
+        style={[styles.body, carousel && styles.carouselBody]}
       >
       <View style={styles.top}>
         <PerkLogo providerName={perk.providerName} logoUrl={perk.logoUrl} />
@@ -62,19 +61,17 @@ export const PerkCard = memo(function PerkCard({
       {!carousel ? (
         <Text style={styles.disclaimer}>{perkDisclaimer(perk.providerName)}</Text>
       ) : null}
-      </Pressable>
+      </PressableScale>
       {offerUrl ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="link"
           accessibilityLabel={`Get ${perk.providerName}`}
           onPress={() => {
             void Linking.openURL(offerUrl).catch(() => {});
           }}
-          style={({ pressed }) => [
-            styles.linkButton,
-            carousel && styles.carouselLink,
-            pressed && styles.pressed,
-          ]}
+          opacityTo={0.7}
+          scaleTo={1}
+          style={[styles.linkButton, carousel && styles.carouselLink]}
         >
           <Text style={styles.linkLabel}>Get this perk</Text>
           {!carousel ? (
@@ -82,7 +79,7 @@ export const PerkCard = memo(function PerkCard({
               {offerUrl}
             </Text>
           ) : null}
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   );
@@ -107,9 +104,6 @@ const styles = StyleSheet.create({
   },
   carouselBody: {
     flexGrow: 1,
-  },
-  pressed: {
-    opacity: 0.85,
   },
   top: {
     flexDirection: "row",

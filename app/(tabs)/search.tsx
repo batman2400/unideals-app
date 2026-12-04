@@ -9,7 +9,6 @@ import {
 import { ChevronLeft, Search } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandResultRow } from "@/components/BrandResultRow";
+import { PressableScale } from "@/components/PressableScale";
 import { EmptyState } from "@/components/EmptyState";
 import { useKeyboardInset } from "@/components/KeyboardForm";
 import { Button } from "@/components/Button";
@@ -43,7 +43,10 @@ import {
   splitLiveEvents,
 } from "@/lib/eventTiming";
 import { dismissKeyboard } from "@/lib/autofillKeyboard";
+import { useSwapFade } from "@/lib/useSwapFade";
+import { useTabEnterStyle } from "@/lib/useTabEnterStyle";
 import { SEARCH_FIELD_HEIGHT, tabBarListBottomPadding } from "@/lib/tabBar";
+import { motion } from "@/theme/motion";
 import {
   filterDealBrands,
   filterDeals,
@@ -158,10 +161,14 @@ export default function SearchScreen() {
     () => [...activeEvents, ...comingSoonEvents],
     [activeEvents, comingSoonEvents],
   );
-  const { brands: partners, refresh: refreshBrands } = usePublicBrands();
+  const {
+    brands: partners,
+    hiddenBrandNames,
+    refresh: refreshBrands,
+  } = usePublicBrands();
   const brands = useMemo(
-    () => brandDirectory(partners, dealPool),
-    [dealPool, partners],
+    () => brandDirectory(partners, dealPool, hiddenBrandNames),
+    [dealPool, hiddenBrandNames, partners],
   );
 
   const items = useMemo(() => {
@@ -246,6 +253,8 @@ export default function SearchScreen() {
   const tabInset = useTabBarScreenInset(insets.bottom, keyboardInset > 0);
   const isLoading =
     dealsLoading || eventsLoading || (scope === "perks" && perksLoading);
+  const enterStyle = useTabEnterStyle();
+  const fadeStyle = useSwapFade(isLoading ? "loading" : scope);
   const isRefreshing = dealsRefreshing || eventsRefreshing || perksRefreshing;
   const error =
     dealsError ||
@@ -309,20 +318,18 @@ export default function SearchScreen() {
   );
 
   return (
-    <View style={styles.root}>
+    <Animated.View style={[styles.root, enterStyle]}>
       <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Back"
           onPress={() => leaveSearch()}
-          style={({ pressed }) => [
-            styles.backBtn,
-            pressed && styles.pressed,
-          ]}
+          scaleTo={motion.pressScale.icon}
+          style={styles.backBtn}
         >
           <ChevronLeft color={colors.primary} size={26} />
-        </Pressable>
+        </PressableScale>
 
         <View style={styles.field}>
           <Search color={colors.onSurfaceVariant} size={18} />
@@ -331,7 +338,7 @@ export default function SearchScreen() {
             style={styles.input}
             placeholder={
               scope === "brands"
-                ? "e.g. Spa Ceylon"
+                ? "e.g. Canela Ceylon"
                 : scope === "perks"
                   ? "Search global student perks"
                   : "Search deals, events, brands"
@@ -375,10 +382,12 @@ export default function SearchScreen() {
         </View>
 
       {isLoading ? (
-        <ListSkeleton count={4} />
+        <Animated.View style={[styles.list, fadeStyle]}>
+          <ListSkeleton count={4} />
+        </Animated.View>
       ) : (
         <Animated.FlatList
-          style={styles.list}
+          style={[styles.list, fadeStyle]}
           data={items}
           keyExtractor={(item) => item.id}
           onScroll={onScroll}
@@ -441,7 +450,7 @@ export default function SearchScreen() {
       )}
       </Animated.View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -514,8 +523,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: colors.error,
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });

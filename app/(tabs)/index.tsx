@@ -2,7 +2,6 @@ import { useRouter, type Href } from "expo-router";
 import { Bookmark } from "lucide-react-native";
 import { useMemo, type ReactNode } from "react";
 import {
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,8 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { FadeSwap } from "@/components/FadeSwap";
+import { PressableScale } from "@/components/PressableScale";
 import { DealStatusChip, SaveDealButton } from "@/components/DealCard";
 import { CoverImage } from "@/components/CoverImage";
 import { GlassBackdrop, GLOW_TOP_SOLID } from "@/components/GlassBackdrop";
@@ -37,7 +38,9 @@ import { useEvents } from "@/lib/useEvents";
 import { useStudentPerks } from "@/lib/useStudentPerks";
 import { useSavedDeals } from "@/lib/useSavedDeals";
 import { dealPath, eventPath, perkPath } from "@/lib/routeParams";
+import { useTabEnterStyle } from "@/lib/useTabEnterStyle";
 import { tabBarListBottomPadding } from "@/lib/tabBar";
+import { motion } from "@/theme/motion";
 import { dealTagline, formatDiscountLabel } from "@/lib/dealForm";
 import { colors, spacing } from "@/theme";
 import type { CampusEvent, Deal } from "@/types/database";
@@ -53,6 +56,7 @@ export default function HomeScreen() {
   const heroCardWidth = Math.round(windowWidth * 0.88);
   const heroSnapInterval = heroCardWidth + spacing.md;
   const tabInset = useTabBarScreenInset(insets.bottom);
+  const enterStyle = useTabEnterStyle();
   const onScroll = useTabBarCollapseScrollHandler();
   const showTabBar = useShowTabBar();
   const {
@@ -102,7 +106,9 @@ export default function HomeScreen() {
   };
 
   return (
-    <Animated.View style={[styles.screen, { overflow: "hidden" }, tabInset]}>
+    <Animated.View
+      style={[styles.screen, { overflow: "hidden" }, tabInset, enterStyle]}
+    >
     <GlassBackdrop topOffset={insets.top} />
     {/* Solid cover outside the scroll view: content never passes behind the clock / notch. */}
     <View style={[styles.statusCover, { height: insets.top }]} />
@@ -160,19 +166,21 @@ export default function HomeScreen() {
       {dealsLoading ? (
         <ListSkeleton variant="carousel" count={3} />
       ) : trendingDeals.length > 0 ? (
-        <HeroCarousel snapInterval={heroSnapInterval}>
-          {trendingDeals.map((item) => (
-            <HeroDealCard
-              key={`hero-deal-${item.id}`}
-              deal={item}
-              cardWidth={heroCardWidth}
-              saved={savedIds.has(item.id)}
-              saveDisabled={savedLoading}
-              onToggleSave={() => void toggleSave(item.id)}
-              onPress={() => router.push(dealPath(item.id))}
-            />
-          ))}
-        </HeroCarousel>
+        <FadeSwap>
+          <HeroCarousel snapInterval={heroSnapInterval}>
+            {trendingDeals.map((item) => (
+              <HeroDealCard
+                key={`hero-deal-${item.id}`}
+                deal={item}
+                cardWidth={heroCardWidth}
+                saved={savedIds.has(item.id)}
+                saveDisabled={savedLoading}
+                onToggleSave={() => void toggleSave(item.id)}
+                onPress={() => router.push(dealPath(item.id))}
+              />
+            ))}
+          </HeroCarousel>
+        </FadeSwap>
       ) : !dealsLoading ? (
         <Text style={styles.emptyInline}>No live deals available yet.</Text>
       ) : null}
@@ -194,16 +202,18 @@ export default function HomeScreen() {
           {eventsLoading ? (
             <ListSkeleton variant="carousel" count={3} />
           ) : (
-            <HeroCarousel snapInterval={heroSnapInterval}>
-              {trendingEvents.map((event) => (
-                <HeroEventCard
-                  key={`hero-event-${event.id}`}
-                  event={event}
-                  cardWidth={heroCardWidth}
-                  onPress={() => router.push(eventPath(event.id))}
-                />
-              ))}
-            </HeroCarousel>
+            <FadeSwap>
+              <HeroCarousel snapInterval={heroSnapInterval}>
+                {trendingEvents.map((event) => (
+                  <HeroEventCard
+                    key={`hero-event-${event.id}`}
+                    event={event}
+                    cardWidth={heroCardWidth}
+                    onPress={() => router.push(eventPath(event.id))}
+                  />
+                ))}
+              </HeroCarousel>
+            </FadeSwap>
           )}
         </>
       ) : null}
@@ -228,6 +238,7 @@ export default function HomeScreen() {
           ) : perksLoading ? (
             <ListSkeleton variant="carousel" count={3} />
           ) : (
+            <FadeSwap>
             <PerkCarousel>
               {perks.slice(0, PERK_PREVIEW_LIMIT).map((perk) => (
                 <PerkCard
@@ -238,6 +249,7 @@ export default function HomeScreen() {
                 />
               ))}
             </PerkCarousel>
+            </FadeSwap>
           )}
         </>
       ) : null}
@@ -257,6 +269,7 @@ export default function HomeScreen() {
           {dealsLoading ? (
             <ListSkeleton variant="carousel" count={3} />
           ) : (
+            <FadeSwap>
             <HeroCarousel snapInterval={heroSnapInterval}>
               {comingSoonDealsPreview.map((item) => (
                 <HeroDealCard
@@ -271,6 +284,7 @@ export default function HomeScreen() {
                 />
               ))}
             </HeroCarousel>
+            </FadeSwap>
           )}
         </>
       ) : null}
@@ -330,9 +344,14 @@ function SectionHeader({
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} hitSlop={8}>
+        <PressableScale
+          onPress={onAction}
+          hitSlop={8}
+          scaleTo={1}
+          opacityTo={0.55}
+        >
           <Text style={styles.sectionAction}>{actionLabel}</Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   );
@@ -361,15 +380,12 @@ function HeroDealCard({
   const offer = formatDiscountLabel(deal.discount);
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${offer} at ${deal.brand}`}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.heroCard,
-        { width: cardWidth },
-        pressed && styles.pressed,
-      ]}
+      scaleTo={motion.pressScale.card}
+      style={[styles.heroCard, { width: cardWidth }]}
     >
       <CoverImage uri={deal.imageUrl}>
         {!deal.imageUrl ? (
@@ -399,7 +415,7 @@ function HeroDealCard({
           {comingSoon ? launchLabel : dealTagline(deal)}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -415,15 +431,12 @@ function HeroEventCard({
   const eyebrow = event.category?.replace(/_/g, " ") || "Campus event";
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={event.title}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.heroCard,
-        { width: cardWidth },
-        pressed && styles.pressed,
-      ]}
+      scaleTo={motion.pressScale.card}
+      style={[styles.heroCard, { width: cardWidth }]}
     >
       <CoverImage uri={event.coverImageUrl}>
         {!event.coverImageUrl ? (
@@ -445,7 +458,7 @@ function HeroEventCard({
           {formatEventWhen(event)}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -531,9 +544,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainerLowest,
     borderWidth: 1,
     borderColor: colors.surfaceVariant,
-  },
-  pressed: {
-    opacity: 0.9,
   },
   heroFallback: {
     ...StyleSheet.absoluteFill,

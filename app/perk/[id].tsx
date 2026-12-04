@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BadgeCheck, Globe } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -47,6 +47,9 @@ export default function PerkDetailScreen() {
   const { perk, isLoading, error, refresh } = useStudentPerk(perkId);
   const [linkError, setLinkError] = useState<string | null>(null);
 
+  const revealedAfterLoad = useRef(false);
+  if (isLoading && !perk) revealedAfterLoad.current = true;
+
   if (isLoading && !perk) {
     return (
       <DetailScreen>
@@ -59,7 +62,7 @@ export default function PerkDetailScreen() {
 
   if (!perk) {
     return (
-      <DetailScreen>
+      <DetailScreen enter={revealedAfterLoad.current}>
         <View style={styles.centered}>
           <Text style={styles.errorTitle}>Perk unavailable</Text>
           <Text style={styles.errorBody}>
@@ -95,7 +98,7 @@ export default function PerkDetailScreen() {
   };
 
   return (
-    <DetailScreen>
+    <DetailScreen enter={revealedAfterLoad.current}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{

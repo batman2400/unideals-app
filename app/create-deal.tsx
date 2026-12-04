@@ -40,8 +40,7 @@ import { asHttpUrl } from "@/lib/httpUrl";
 import { validateLocation } from "@/lib/maps";
 import { supabase, toErrorMessage } from "@/lib/supabase";
 import {
-  IMAGE_UPLOAD_TIMEOUT_MESSAGE,
-  IMAGE_UPLOAD_TIMEOUT_MS,
+  REQUEST_TIMEOUT_MS,
   SAVE_TIMEOUT_MS,
   tookTooLongMessage,
   withTimeout,
@@ -54,11 +53,42 @@ import { useUnsavedChangesGuard } from "@/lib/useUnsavedChangesGuard";
 import { colors, spacing } from "@/theme";
 import type { DealOfferType, DealType } from "@/types/database";
 
+function errorCode(caught: unknown): string | null {
+  if (!caught || typeof caught !== "object" || !("code" in caught)) return null;
+  const code = (caught as { code?: unknown }).code;
+  return code == null || code === "" ? null : String(code);
+}
+
+/** True when this partner already has a row for the code we just tried to insert. */
+async function ownDealExists(
+  partnerId: string,
+  redemptionCode: string,
+): Promise<boolean> {
+  try {
+    const { data, error } = await withTimeout(
+      supabase
+        .from("deals")
+        .select("id")
+        .eq("partner_id", partnerId)
+        .eq("redemption_code", redemptionCode)
+        .limit(1),
+      REQUEST_TIMEOUT_MS,
+      "Could not confirm the deal.",
+    );
+    if (error) return false;
+    return Array.isArray(data) && data.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export default function CreateDealScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const inFlightRef = useRef(false);
+  const publishedRef = useRef(false);
+  const pendingCodeRef = useRef<string | null>(null);
 
   const {
     brandId,
@@ -82,6 +112,7 @@ export default function CreateDealScreen() {
   const [image, setImage] = useState<PickedImage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStage, setSubmitStage] = useState("");
+  const [published, setPublished] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const offerPayload = useMemo(() => offerColumnPayload(offer), [offer]);
@@ -131,7 +162,7 @@ export default function CreateDealScreen() {
   }, []);
 
   const handleSubmit = useCallback(async () => {
-    if (inFlightRef.current) return;
+    if (inFlightRef.current || publishedRef.current) return;
 
     setError(null);
 
@@ -143,7 +174,7 @@ export default function CreateDealScreen() {
       setError("Please wait while we verify your partner brand.");
       return;
     }
-    if (!brandName) {
+    if (!brandId || !brandName) {
       setError(brandError ?? PARTNER_BRAND_REQUIRED_MESSAGE);
       return;
     }
@@ -191,22 +222,51 @@ export default function CreateDealScreen() {
     const startIso = (startAt ?? new Date()).toISOString();
     const endIso = endAt ? endAt.toISOString() : null;
 
+    const redemptionCode = pendingCodeRef.current ?? generateRedemptionCode();
+    pendingCodeRef.current = redemptionCode;
+    const scheduledForLater = !!startAt && startAt.getTime() > Date.now();
+
+    const markPublished = () => {
+      publishedRef.current = true;
+      pendingCodeRef.current = null;
+      setPublished(true);
+      setTitle("");
+      setDescription("");
+      setCategory("Fashion");
+      setDealType("Online");
+      setOffer(emptyOfferDraft());
+      setStartAt(null);
+      setEndAt(null);
+      setShowStartDate(false);
+      setShowEndDate(false);
+      setStoreUrl("");
+      setLocationName("");
+      setLocationAddress("");
+      setImage(null);
+      setError(null);
+      allowLeave();
+      showDialog(
+        "Deal published",
+        scheduledForLater
+          ? "Students will see it as Coming Soon until the start date."
+          : "It's now visible to students.",
+        [{ text: "OK", onPress: () => router.back() }],
+      );
+    };
+
     inFlightRef.current = true;
     setIsSubmitting(true);
 
+    let insertStarted = false;
     try {
       setSubmitStage("Uploading image…");
-      const { publicUrl } = await withTimeout(
-        uploadDealImage({
-          uri: image.uri,
-          userId: user.id,
-          brandName,
-          mimeType: image.mimeType,
-          fileSize: image.fileSize,
-        }),
-        IMAGE_UPLOAD_TIMEOUT_MS,
-        IMAGE_UPLOAD_TIMEOUT_MESSAGE,
-      );
+      const { publicUrl } = await uploadDealImage({
+        uri: image.uri,
+        userId: user.id,
+        brandName,
+        mimeType: image.mimeType,
+        fileSize: image.fileSize,
+      });
 
       const payload = {
         title: title.trim(),
@@ -224,22 +284,19 @@ export default function CreateDealScreen() {
         image_url: publicUrl,
         description:
           description.trim() || `${title.trim()} student offer.`,
-        redemption_code: generateRedemptionCode(),
+        redemption_code: redemptionCode,
         partner_id: user.id,
         status: "approved",
         store_url: storeUrlValue,
-        ...(isInStore
-          ? {
-              location_name: locationName.trim(),
-              location_address: locationAddress.trim(),
-            }
-          : {}),
+        location_name: isInStore ? locationName.trim() : null,
+        location_address: isInStore ? locationAddress.trim() : null,
         start_time: startIso,
         end_time: endIso,
         show_start_date: showStartDate,
         show_end_date: showEndDate,
       };
 
+      insertStarted = true;
       setSubmitStage("Saving deal…");
       const { error: insertError } = await withTimeout(
         supabase.from("deals").insert([payload]),
@@ -252,27 +309,28 @@ export default function CreateDealScreen() {
 
       if (insertError) throw insertError;
 
-      const scheduledForLater = !!startAt && startAt.getTime() > Date.now();
-
-      allowLeave();
-      showDialog(
-        "Deal published",
-        scheduledForLater
-          ? "Students will see it as Coming Soon until the start date."
-          : "It's now visible to students.",
-        [{ text: "OK", onPress: () => router.back() }],
-      );
+      markPublished();
     } catch (caught) {
-      const code =
-        caught && typeof caught === "object" && "code" in caught
-          ? String((caught as { code?: string }).code)
-          : null;
+      if (insertStarted && (await ownDealExists(user.id, redemptionCode))) {
+        markPublished();
+        return;
+      }
+
+      const code = errorCode(caught);
+      const message = toErrorMessage(caught, "Could not publish deal.");
+      if (!insertStarted) pendingCodeRef.current = null;
+
       if (code === "23505") {
+        pendingCodeRef.current = null;
+        setError("Promo code already exists for this brand. Please try again.");
+      } else if (/row-level security/i.test(message)) {
         setError(
-          "Promo code already exists for this brand. Please try again.",
+          insertStarted
+            ? "This deal could not be published for your brand. Ask an admin to confirm the brand is linked to this account, then try again."
+            : "The deal image could not be uploaded. Try a JPEG or PNG under 5MB.",
         );
       } else {
-        setError(toErrorMessage(caught, "Could not publish deal."));
+        setError(message);
       }
     } finally {
       inFlightRef.current = false;
@@ -317,7 +375,7 @@ export default function CreateDealScreen() {
           immediately, or as Coming Soon if you set a future start date.
         </Text>
 
-        {(brandError || (!brandLoading && !brandName)) && (
+        {(brandError || (!brandLoading && !brandId)) && (
           <Text style={styles.error}>
             {brandError ?? PARTNER_BRAND_REQUIRED_MESSAGE}
           </Text>
@@ -435,12 +493,14 @@ export default function CreateDealScreen() {
 
         <Button
           label={
-            isSubmitting
-              ? submitStage || "Submitting…"
-              : "Publish deal"
+            published
+              ? "Published"
+              : isSubmitting
+                ? submitStage || "Submitting…"
+                : "Publish deal"
           }
           loading={isSubmitting}
-          disabled={brandLoading || !brandName}
+          disabled={published || brandLoading || !brandId || !brandName}
           onPress={() => void handleSubmit()}
         />
     </KeyboardFormScroll>
