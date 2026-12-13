@@ -99,7 +99,7 @@ export function isoToDate(iso: string | null | undefined): Date | null {
 export function validateSchedule(
   start: Date | null,
   end: Date | null,
-  options: { startRequired?: boolean } = {},
+  options: { startRequired?: boolean; requireFutureEnd?: boolean } = {},
 ): string | null {
   if (options.startRequired && !start) {
     return "Start date and time are required.";
@@ -107,8 +107,10 @@ export function validateSchedule(
   if (start && end && end.getTime() < start.getTime()) {
     return "End must be on or after the start date.";
   }
-  if (!start && end && end.getTime() < Date.now()) {
-    return "End must be in the future when no start date is set.";
+  if (end && end.getTime() < Date.now() && (!start || options.requireFutureEnd)) {
+    return start
+      ? "End date must be in the future."
+      : "End must be in the future when no start date is set.";
   }
   return null;
 }
@@ -212,9 +214,10 @@ export function parseOfferLabel(offerLabel: string): {
   const freeMatch = /^FREE\s+(.+)$/i.exec(normalized);
   if (freeMatch?.[1]) {
     const freeValue = freeMatch[1].trim();
-    const likelyTrial = /(month|week|day|trial|subscription|pass)/i.test(
-      freeValue,
-    );
+    const likelyTrial =
+      /\b(months?|weeks?|days?|hours?|hrs?|mins?|minutes?|sessions?|class(?:es)?|terms?|semesters?|years?|trials?|subscriptions?|pass(?:es)?)\b/i.test(
+        freeValue,
+      );
     return {
       offerType: likelyTrial ? "free_trial" : "free_item",
       offerValue: freeValue,

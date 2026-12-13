@@ -76,16 +76,18 @@ export default function EditDealScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const userId = user?.id ?? null;
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const dealId = Number(asRouteId(params.id));
   const inFlightRef = useRef(false);
+  const loadedKeyRef = useRef<string | null>(null);
 
   const {
     brandId,
     brandName,
     isLoading: brandLoading,
     error: brandError,
-  } = usePartnerBrand(user?.id);
+  } = usePartnerBrand(userId);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -163,11 +165,14 @@ export default function EditDealScreen() {
         return;
       }
       if (brandLoading) return;
-      if (!brandName || !user) {
+      if (!brandName || !userId) {
         setError(brandError ?? PARTNER_BRAND_REQUIRED_MESSAGE);
         setIsLoading(false);
         return;
       }
+
+      const loadKey = `${dealId}:${retryCount}:${userId}`;
+      if (loadedKeyRef.current === loadKey) return;
 
       setIsLoading(true);
       setError(null);
@@ -181,8 +186,8 @@ export default function EditDealScreen() {
           .eq("id", dealId);
 
         query = brandId
-          ? query.or(`brand_id.eq.${brandId},partner_id.eq.${user.id}`)
-          : query.eq("partner_id", user.id);
+          ? query.or(`brand_id.eq.${brandId},partner_id.eq.${userId}`)
+          : query.eq("partner_id", userId);
 
         const { data: rows, error: fetchError } = await withTimeout(
           query.limit(1),
@@ -249,6 +254,7 @@ export default function EditDealScreen() {
           showEndDate: nextShowEnd,
           imageUri: "",
         });
+        loadedKeyRef.current = loadKey;
         setHydrated(true);
         setIsLoading(false);
       } catch (caught) {
@@ -262,7 +268,7 @@ export default function EditDealScreen() {
     return () => {
       active = false;
     };
-  }, [dealId, brandId, brandName, brandLoading, brandError, user, retryCount]);
+  }, [dealId, brandId, brandName, brandLoading, brandError, userId, retryCount]);
 
   const handleOfferTypeChange = useCallback((next: DealOfferType) => {
     setOffer((current) => offerTypeChange(current, next));
@@ -274,7 +280,7 @@ export default function EditDealScreen() {
     setError(null);
     setSuccess(null);
 
-    if (!user || !brandId || !brandName) {
+    if (!userId || !brandId || !brandName) {
       setError(brandError ?? PARTNER_BRAND_REQUIRED_MESSAGE);
       return;
     }
@@ -335,7 +341,7 @@ export default function EditDealScreen() {
         const uploaded = await withTimeout(
           uploadDealImage({
             uri: image.uri,
-            userId: user.id,
+            userId,
             brandName,
             mimeType: image.mimeType,
             fileSize: image.fileSize,
@@ -378,8 +384,8 @@ export default function EditDealScreen() {
         .eq("id", dealId);
 
       updateQuery = brandId
-        ? updateQuery.or(`brand_id.eq.${brandId},partner_id.eq.${user.id}`)
-        : updateQuery.eq("partner_id", user.id);
+        ? updateQuery.or(`brand_id.eq.${brandId},partner_id.eq.${userId}`)
+        : updateQuery.eq("partner_id", userId);
 
       const { data, error: updateError } = await withTimeout(
         updateQuery.select("id").maybeSingle(),
@@ -420,7 +426,7 @@ export default function EditDealScreen() {
       setIsSaving(false);
     }
   }, [
-    user,
+    userId,
     brandId,
     brandName,
     brandError,

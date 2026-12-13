@@ -2,7 +2,7 @@ import * as Linking from "expo-linking";
 import { Stack, useRouter, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
@@ -44,6 +44,9 @@ function NavigationGuard() {
   } = useAuth();
   const splashReleased = useSplashReleased();
   const router = useRouter();
+  const roleRef = useRef(role);
+  roleRef.current = role;
+  const roleResolved = role !== null;
 
   const stackHeader = {
     headerShown: true as const,
@@ -122,10 +125,8 @@ function NavigationGuard() {
     router.replace("/reset-password" as Href);
   }, [isLoading, isPasswordRecovery, router]);
 
-  useEffect(() => {
-    if (isLoading || !isAuthenticated || isPasswordRecovery) return;
-
-    const openTarget = (target: PushTarget) => {
+  const openPushTarget = useCallback(
+    (target: PushTarget) => {
       if (target.type === "deal") {
         router.push(dealPath(target.id));
         return;
@@ -139,21 +140,37 @@ function NavigationGuard() {
         return;
       }
       router.push(
-        (role === "partner" ? "/(tabs)/profile" : "/become-partner") as Href,
+        (roleRef.current === "partner"
+          ? "/(tabs)/profile"
+          : "/become-partner") as Href,
       );
-    };
+    },
+    [router],
+  );
+
+  // Live notification taps while the app is open or backgrounded.
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || isPasswordRecovery) return;
+    return subscribeToPushResponses(openPushTarget);
+  }, [isAuthenticated, isLoading, isPasswordRecovery, openPushTarget]);
+
+  // Cold-start tap: wait until role is resolved so role-dependent routes
+  // (e.g. brand_application) open the right screen and an effect re-run
+  // cannot cancel and discard the initial notification response.
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || isPasswordRecovery || !roleResolved) {
+      return;
+    }
 
     let cancelled = false;
     void consumeInitialPushTarget().then((initial) => {
-      if (!cancelled && initial) openTarget(initial);
+      if (!cancelled && initial) openPushTarget(initial);
     });
 
-    const stopResponses = subscribeToPushResponses(openTarget);
     return () => {
       cancelled = true;
-      stopResponses();
     };
-  }, [isAuthenticated, isLoading, isPasswordRecovery, role, router]);
+  }, [isAuthenticated, isLoading, isPasswordRecovery, roleResolved, openPushTarget]);
 
   return (
     <Stack

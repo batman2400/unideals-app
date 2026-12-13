@@ -21,6 +21,30 @@ interface VerificationRequestRow {
   reject_reason: string | null;
 }
 
+/**
+ * Only treat the latest verification attempt as active when it is pending,
+ * awaiting email confirmation, or rejected. If the latest attempt was
+ * approved, older rejections from prior years must not surface on renewal.
+ */
+export function activeVerificationRequestFromRow(
+  row: VerificationRequestRow | null | undefined,
+): StudentVerificationRequest | null {
+  if (!row) return null;
+  if (
+    row.status !== "pending" &&
+    row.status !== "awaiting_confirmation" &&
+    row.status !== "rejected"
+  ) {
+    return null;
+  }
+  return {
+    id: String(row.id),
+    status: row.status,
+    method: row.method ?? null,
+    rejectReason: row.reject_reason ?? null,
+  };
+}
+
 export function useStudentVerificationRequest(
   userId: string | undefined,
   enabled: boolean,
@@ -49,7 +73,6 @@ export function useStudentVerificationRequest(
           .from("manual_verifications")
           .select("id, status, method, reject_reason")
           .eq("user_id", userId)
-          .in("status", ["pending", "awaiting_confirmation", "rejected"])
           .order("created_at", { ascending: false })
           .limit(1),
         REQUEST_TIMEOUT_MS,
@@ -67,16 +90,7 @@ export function useStudentVerificationRequest(
       const row = ((Array.isArray(rows) ? rows[0] : rows) ??
         null) as VerificationRequestRow | null;
       setError(null);
-      setRequest(
-        row
-          ? {
-              id: String(row.id),
-              status: row.status,
-              method: row.method ?? null,
-              rejectReason: row.reject_reason ?? null,
-            }
-          : null,
-      );
+      setRequest(activeVerificationRequestFromRow(row));
     } catch (caught) {
       if (!activeRef.current || requestId !== requestIdRef.current) return;
       setError(

@@ -37,6 +37,7 @@ interface NotificationResponseLike {
 }
 
 let didConsumeInitialResponse = false;
+let initialConsumePromise: Promise<PushTarget | null> | null = null;
 let notificationsModule: NotificationsModule | null | undefined;
 let notificationsReady: Promise<NotificationsModule | null> | null = null;
 
@@ -270,19 +271,27 @@ function targetFromResponse(
   return targetFromPushData(data as Record<string, unknown>);
 }
 
-/** Cold-start tap. Safe to call once after auth is ready. */
+/** Cold-start tap. Safe to call once after auth and role are ready. */
 export async function consumeInitialPushTarget(): Promise<PushTarget | null> {
   if (didConsumeInitialResponse || !canUsePush()) return null;
-  didConsumeInitialResponse = true;
-  try {
-    const Notifications = await ensureNotificationsReady();
-    if (!Notifications) return null;
-    const target = targetFromResponse(Notifications.getLastNotificationResponse());
-    Notifications.clearLastNotificationResponse();
-    return target;
-  } catch {
-    return null;
-  }
+  if (initialConsumePromise) return initialConsumePromise;
+
+  initialConsumePromise = (async () => {
+    try {
+      const Notifications = await ensureNotificationsReady();
+      if (!Notifications) return null;
+      didConsumeInitialResponse = true;
+      const target = targetFromResponse(Notifications.getLastNotificationResponse());
+      Notifications.clearLastNotificationResponse();
+      return target;
+    } catch {
+      return null;
+    } finally {
+      initialConsumePromise = null;
+    }
+  })();
+
+  return initialConsumePromise;
 }
 
 export function subscribeToPushResponses(

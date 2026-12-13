@@ -1,4 +1,4 @@
-import { useRouter, type Href } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import {
   BadgeCheck,
   BarChart3,
@@ -12,7 +12,7 @@ import {
   QrCode,
   Store,
 } from "lucide-react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -85,6 +85,19 @@ export default function PartnerDashboardScreen() {
   useEffect(() => {
     void loadRedemptions();
   }, [loadRedemptions]);
+
+  // Refresh metrics when returning from Create Deal, My Deals, or Scanner.
+  const hasFocusedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedRef.current) {
+        hasFocusedRef.current = true;
+        return;
+      }
+      void refreshDeals();
+      void loadRedemptions();
+    }, [loadRedemptions, refreshDeals]),
+  );
 
   const onRefresh = useCallback(async () => {
     await refreshBrand();

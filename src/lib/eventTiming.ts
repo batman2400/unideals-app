@@ -39,10 +39,30 @@ export function isFinishedEvent(
   return !(isUpcoming || isOngoing || isRecentNoEnd);
 }
 
-export function isComingSoonEvent(event: CampusEvent): boolean {
+export function isComingSoonEvent(
+  event: Pick<CampusEvent, "publishAt">,
+  now = new Date(),
+): boolean {
   if (!event.publishAt) return false;
   const t = new Date(event.publishAt);
-  return !Number.isNaN(t.getTime()) && t.getTime() > Date.now();
+  return !Number.isNaN(t.getTime()) && t.getTime() > now.getTime();
+}
+
+export type AdminEventBucket = "coming_soon" | "finished" | "live" | "other";
+
+/**
+ * Categorize an event for Admin All Events / Finished Events lists.
+ * Pending and rejected events keep their real review status instead of being
+ * mislabeled as "coming soon" or hidden under "finished".
+ */
+export function getAdminEventBucket(
+  event: Pick<CampusEvent, "status" | "startTime" | "endTime" | "publishAt">,
+  now = new Date(),
+): AdminEventBucket {
+  if (event.status !== "approved") return "other";
+  if (isComingSoonEvent(event, now)) return "coming_soon";
+  if (isFinishedEvent(event, now)) return "finished";
+  return "live";
 }
 
 export function formatLaunchDate(value: string | null | undefined): string {

@@ -57,6 +57,15 @@ function asString(value: unknown): string {
   return "";
 }
 
+const SCHEDULED_GRACE_MS = 5 * 60 * 1000;
+
+function isScheduledFuture(iso: unknown, nowMs = Date.now()): boolean {
+  const value = asString(iso);
+  if (!value) return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && timestamp > nowMs + SCHEDULED_GRACE_MS;
+}
+
 function isNewlyApproved(
   type: string | undefined,
   record: Record<string, unknown> | null | undefined,
@@ -65,7 +74,9 @@ function isNewlyApproved(
   if (asString(record?.status).toLowerCase() !== "approved") return false;
   if (type === "INSERT") return true;
   if (type === "UPDATE") {
-    return asString(oldRecord?.status).toLowerCase() !== "approved";
+    const previousStatus = asString(oldRecord?.status).toLowerCase();
+    // Unpausing an already-live deal must not re-broadcast a duplicate alert.
+    return previousStatus !== "approved" && previousStatus !== "paused";
   }
   return false;
 }
@@ -82,9 +93,10 @@ function buildMessage(
     const discount = asString(record.discount);
     const title = asString(record.title) || "New student offer";
     const lead = [brand, discount].filter(Boolean).join(" · ");
+    const comingSoon = isScheduledFuture(record.start_time);
     return {
       to: "",
-      title: "New deal",
+      title: comingSoon ? "Deal coming soon" : "New deal",
       body: lead ? `${lead} — ${title}` : title,
       sound: "default",
       channelId: ANDROID_CHANNEL_ID,
@@ -94,9 +106,10 @@ function buildMessage(
 
   if (table === "events") {
     const title = asString(record.title) || "A new campus event";
+    const comingSoon = isScheduledFuture(record.publish_at);
     return {
       to: "",
-      title: "New event",
+      title: comingSoon ? "Event coming soon" : "New event",
       body: title,
       sound: "default",
       channelId: ANDROID_CHANNEL_ID,

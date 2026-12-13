@@ -83,8 +83,11 @@ export default function BecomePartnerScreen() {
     setLocation(application.location ?? "");
   }, [application]);
 
+  const locked =
+    application?.status === "suspended" || application?.status === "approved";
+
   const handleSubmit = useCallback(async () => {
-    if (!user?.id || inFlightRef.current) return;
+    if (!user?.id || inFlightRef.current || locked) return;
     inFlightRef.current = true;
     setFormError(null);
     setSubmitted(false);
@@ -141,6 +144,7 @@ export default function BecomePartnerScreen() {
     description,
     instagramHandle,
     location,
+    locked,
     logo,
     name,
     refresh,
@@ -180,8 +184,6 @@ export default function BecomePartnerScreen() {
       </View>
     );
   }
-
-  const locked = application?.status === "suspended";
 
   return (
     <KeyboardFormScroll

@@ -227,6 +227,10 @@ export default function CreateEventScreen() {
       );
       return;
     }
+    if (publishAt && publishAt.getTime() > startAt.getTime()) {
+      setError("Publish date must be on or before the event start time.");
+      return;
+    }
 
     const locationError = validateLocation(
       { name: locationName, address: locationAddress },

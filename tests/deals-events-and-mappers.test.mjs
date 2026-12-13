@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   formatDealVisibleSchedule,
   formatEventWhen,
+  getAdminEventBucket,
   isComingSoonDeal,
   isComingSoonEvent,
   isExpiredDeal,
@@ -388,5 +389,47 @@ describe("eventTiming, search filters, and tabBar layout", () => {
     }
     assert.ok(floatingTabBarScrollPadding(34) > 34);
     assert.ok(searchFieldTargetLayout(390, 44).width > 200);
+  });
+
+  it("keeps pending and rejected admin events in other bucket instead of coming_soon or finished", () => {
+    const now = new Date("2026-06-01T12:00:00Z");
+    const past = "2026-05-01T10:00:00Z";
+    const future = "2026-07-01T10:00:00Z";
+
+    assert.equal(
+      getAdminEventBucket(
+        { status: "pending", startTime: future, endTime: null, publishAt: future },
+        now,
+      ),
+      "other",
+    );
+    assert.equal(
+      getAdminEventBucket(
+        { status: "rejected", startTime: past, endTime: past, publishAt: past },
+        now,
+      ),
+      "other",
+    );
+    assert.equal(
+      getAdminEventBucket(
+        { status: "approved", startTime: future, endTime: null, publishAt: future },
+        now,
+      ),
+      "coming_soon",
+    );
+    assert.equal(
+      getAdminEventBucket(
+        { status: "approved", startTime: past, endTime: past, publishAt: past },
+        now,
+      ),
+      "finished",
+    );
+    assert.equal(
+      getAdminEventBucket(
+        { status: "approved", startTime: future, endTime: null, publishAt: past },
+        now,
+      ),
+      "live",
+    );
   });
 });

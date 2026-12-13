@@ -213,7 +213,9 @@ export default function CreateDealScreen() {
       return;
     }
 
-    const scheduleError = validateSchedule(startAt, endAt);
+    const scheduleError = validateSchedule(startAt, endAt, {
+      requireFutureEnd: true,
+    });
     if (scheduleError) {
       setError(scheduleError);
       return;

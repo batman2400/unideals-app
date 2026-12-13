@@ -1,6 +1,6 @@
-import { useRouter, type Href } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { Package, Plus } from "lucide-react-native";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -163,6 +163,18 @@ export function PartnerDealsView({
     refresh,
     deleteDeal,
   } = usePartnerDeals(brandId, user?.id);
+
+  // Refresh when returning from Create Deal or Edit Deal without double-fetching on mount.
+  const hasFocusedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedRef.current) {
+        hasFocusedRef.current = true;
+        return;
+      }
+      void refresh();
+    }, [refresh]),
+  );
 
   const filtered = useMemo(() => {
     if (finishedOnly) {

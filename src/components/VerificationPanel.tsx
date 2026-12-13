@@ -155,10 +155,14 @@ export function VerificationPanel({
       <EmailOtpForm
         allowedDomains={allowedDomains}
         universities={universities}
-        onNotListed={(name) => {
-          if (name.length >= 2) setManualName(name);
-          setPath("manual");
-        }}
+        onNotListed={
+          inFlight
+            ? undefined
+            : (name) => {
+                if (name.length >= 2) setManualName(name);
+                setPath("manual");
+              }
+        }
         intro={
           inFlight
             ? "Have a university email? Choose your university and enter the code we send to verify immediately without waiting for ID review."
@@ -285,7 +289,7 @@ function EmailOtpForm({
   allowedDomains: readonly string[];
   universities: readonly UniversityOption[];
   intro: string;
-  onNotListed: (name: string) => void;
+  onNotListed?: (name: string) => void;
   onSubmitted: () => void;
 }) {
   const [uniEmail, setUniEmail] = useState("");

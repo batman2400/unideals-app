@@ -20,19 +20,10 @@ import {
   withKeyboardPadding,
 } from "@/components/KeyboardForm";
 import { dismissKeyboard } from "@/lib/autofillKeyboard";
-import { isComingSoonEvent, isFinishedEvent } from "@/lib/eventTiming";
+import { getAdminEventBucket } from "@/lib/eventTiming";
 import { useAdminEvents } from "@/lib/useAdmin";
 import { colors, radius, spacing } from "@/theme";
 import type { CampusEvent } from "@/types/database";
-
-function eventBucket(
-  event: CampusEvent,
-): "coming_soon" | "finished" | "live" | "other" {
-  if (isComingSoonEvent(event)) return "coming_soon";
-  if (isFinishedEvent(event)) return "finished";
-  if (event.status === "approved") return "live";
-  return "other";
-}
 
 function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -45,7 +36,7 @@ function formatWhen(iso: string | null | undefined): string {
 }
 
 function displayStatus(event: CampusEvent): string {
-  const bucket = eventBucket(event);
+  const bucket = getAdminEventBucket(event);
   if (bucket === "coming_soon") return "coming soon";
   if (bucket === "finished") return "finished";
   return event.status;
@@ -191,9 +182,9 @@ export function AdminEventsView({
 
   const filteredEvents = useMemo(() => {
     if (finishedOnly) {
-      return events.filter((event) => eventBucket(event) === "finished");
+      return events.filter((event) => getAdminEventBucket(event) === "finished");
     }
-    return events.filter((event) => eventBucket(event) !== "finished");
+    return events.filter((event) => getAdminEventBucket(event) !== "finished");
   }, [events, finishedOnly]);
   const listRef = useRef<FlatList<(typeof filteredEvents)[number]>>(null);
   const keyboardInset = useKeyboardScroll(listRef);

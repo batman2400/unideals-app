@@ -63,9 +63,33 @@ describe("dealForm helpers", () => {
       offerType: "free_trial",
       offerValue: "1 Month",
     });
+    assert.deepEqual(parseOfferLabel("FREE 1 Hour"), {
+      offerType: "free_trial",
+      offerValue: "1 Hour",
+    });
+    assert.deepEqual(parseOfferLabel("FREE 30 Mins"), {
+      offerType: "free_trial",
+      offerValue: "30 Mins",
+    });
+    assert.deepEqual(parseOfferLabel("FREE 2 Classes"), {
+      offerType: "free_trial",
+      offerValue: "2 Classes",
+    });
+    assert.deepEqual(parseOfferLabel("FREE First Session"), {
+      offerType: "free_trial",
+      offerValue: "First Session",
+    });
     assert.deepEqual(parseOfferLabel("FREE Coffee"), {
       offerType: "free_item",
       offerValue: "Coffee",
+    });
+    assert.deepEqual(parseOfferLabel("FREE Mint Tea"), {
+      offerType: "free_item",
+      offerValue: "Mint Tea",
+    });
+    assert.deepEqual(parseOfferLabel("FREE Birthday Cake"), {
+      offerType: "free_item",
+      offerValue: "Birthday Cake",
     });
 
     assert.equal(buildOfferLabel("flat_amount_off", "Rs. 500"), "Rs. 500 OFF");
@@ -105,6 +129,7 @@ describe("dealForm helpers", () => {
   it("validates schedules and detects redundant deal copy", () => {
     const t1 = new Date(Date.now() + 60_000);
     const t2 = new Date(Date.now() + 120_000);
+    const pastStart = new Date(Date.now() - 120_000);
     const past = new Date(Date.now() - 60_000);
 
     assert.match(
@@ -113,6 +138,11 @@ describe("dealForm helpers", () => {
     );
     assert.match(validateSchedule(t2, t1) ?? "", /on or after/);
     assert.match(validateSchedule(null, past) ?? "", /in the future/);
+    assert.match(
+      validateSchedule(pastStart, past, { requireFutureEnd: true }) ?? "",
+      /in the future/,
+    );
+    assert.equal(validateSchedule(t1, t2, { requireFutureEnd: true }), null);
     assert.equal(validateSchedule(t1, t2), null);
 
     assert.equal(normalizeDealCopy("20% OFF student offer."), "20% off");

@@ -93,10 +93,10 @@ function enteredStatus(
   return asString(oldRecord.status).toLowerCase() !== status;
 }
 
-function verificationReviewStatus(method: string): string | null {
-  if (method === "manual") return "pending";
+function verificationReviewStatus(method: string): string {
   if (method === "email_otp") return "awaiting_confirmation";
-  return null;
+  // Match AdminVerificationsScreen: any non-email_otp verification row uses the manual queue.
+  return "pending";
 }
 
 function letter(title: string, paragraphs: string[]): string {
@@ -502,6 +502,7 @@ async function handleBrand(
 }
 
 async function handleEvent(
+  supabase: SupabaseAdmin,
   resendKey: string,
   teamInbox: string,
   payload: WebhookPayload,
@@ -511,29 +512,58 @@ async function handleEvent(
     return jsonResponse({ ok: true, skipped: true, reason: "missing_record" });
   }
 
-  if (!enteredStatus(payload.type, record, payload.old_record, "pending")) {
-    return jsonResponse({ ok: true, skipped: true, reason: "not_a_review_event" });
+  const title = asString(record.title) || "Untitled event";
+
+  if (enteredStatus(payload.type, record, payload.old_record, "pending")) {
+    const when = asString(record.start_time) || "Not provided";
+    const where = record.is_online
+      ? "Online"
+      : asString(record.location_name) || asString(record.location_address) || "Not provided";
+    const host = [asString(record.club_name), asString(record.university_name)]
+      .filter((part) => part.length > 0)
+      .join(" · ") || "Not provided";
+    const emailError = await sendEmail(resendKey, {
+      to: teamInbox,
+      subject: `New event waiting for review: ${clip(title, 80)}`,
+      html: letter("A campus event needs review", [
+        "A student submitted an event and it is waiting in the admin queue.",
+        `<strong>Event:</strong> ${escapeHtml(title)}<br/><strong>When:</strong> ${escapeHtml(when)}<br/><strong>Where:</strong> ${escapeHtml(where)}<br/><strong>Host:</strong> ${escapeHtml(host)}`,
+        "Open Admin → Events in the Uni Deals app or website to approve or reject it.",
+      ]),
+    });
+    if (emailError) return jsonResponse({ error: emailError }, 502);
+    return jsonResponse({ ok: true, emailed: "admin" });
   }
 
-  const title = asString(record.title) || "Untitled event";
-  const when = asString(record.start_time) || "Not provided";
-  const where = record.is_online
-    ? "Online"
-    : asString(record.location_name) || asString(record.location_address) || "Not provided";
-  const host = [asString(record.club_name), asString(record.university_name)]
-    .filter((part) => part.length > 0)
-    .join(" · ") || "Not provided";
-  const emailError = await sendEmail(resendKey, {
-    to: teamInbox,
-    subject: `New event waiting for review: ${clip(title, 80)}`,
-    html: letter("A campus event needs review", [
-      "A student submitted an event and it is waiting in the admin queue.",
-      `<strong>Event:</strong> ${escapeHtml(title)}<br/><strong>When:</strong> ${escapeHtml(when)}<br/><strong>Where:</strong> ${escapeHtml(where)}<br/><strong>Host:</strong> ${escapeHtml(host)}`,
-      "Open Admin → Events in the Uni Deals app or website to approve or reject it.",
-    ]),
-  });
-  if (emailError) return jsonResponse({ error: emailError }, 502);
-  return jsonResponse({ ok: true, emailed: "admin" });
+  const organizerId = asString(record.organizer_id);
+  if (
+    payload.type === "UPDATE" &&
+    payload.old_record &&
+    asString(payload.old_record.status).toLowerCase() === "pending" &&
+    asString(record.status).toLowerCase() === "rejected" &&
+    organizerId
+  ) {
+    const account = await accountOf(supabase, organizerId);
+    if (!account) {
+      return jsonResponse({ ok: true, emailed: false, reason: "no_email" });
+    }
+    const reason = asString(record.rejection_reason);
+    const emailError = await sendEmail(resendKey, {
+      to: account.email,
+      subject: `Update on your event: ${clip(title, 60)}`,
+      html: letter(`Hi ${escapeHtml(account.name)},`, [
+        `We reviewed your event submission <strong>${escapeHtml(title)}</strong> and could not approve it this time.`,
+        reason
+          ? `<strong>Reason:</strong> ${escapeHtml(reason)}`
+          : "No extra reason was provided.",
+        "You can update the details and submit a new event from the Events tab in the Uni Deals app or website.",
+      ]),
+    });
+    if (emailError) return jsonResponse({ error: emailError }, 502);
+    return jsonResponse({ ok: true, emailed: true });
+  }
+
+  return jsonResponse({ ok: true, skipped: true, reason: "not_a_review_event" });
 }
 
 function detail(label: string, value: string): string {
@@ -578,7 +608,7 @@ Deno.serve(async (req) => {
     return handleBrand(supabase, resendKey, teamInbox, payload);
   }
   if (table === "events") {
-    return handleEvent(resendKey, teamInbox, payload);
+    return handleEvent(supabase, resendKey, teamInbox, payload);
   }
 
   return jsonResponse({ ok: true, skipped: true, reason: "unsupported_table" });

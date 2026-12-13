@@ -20,6 +20,7 @@ import {
   isStudentVerificationExpiringSoon,
   studentVerificationExpiresAt,
 } from "@/lib/studentVerification";
+import { activeVerificationRequestFromRow } from "@/lib/useVerificationRequest";
 import {
   emailHost,
   emailMatchesUniversity,
@@ -68,6 +69,47 @@ describe("studentVerification 12-month window", () => {
     );
     assert.ok(formatVerificationExpiry(verifiedAt));
     assert.equal(formatVerificationExpiry(null), null);
+  });
+
+  it("ignores approved latest verification rows so renewals do not show stale rejections", () => {
+    assert.equal(activeVerificationRequestFromRow(null), null);
+    assert.equal(
+      activeVerificationRequestFromRow({
+        id: "12",
+        status: "approved",
+        method: "manual",
+        reject_reason: null,
+      }),
+      null,
+    );
+    assert.deepEqual(
+      activeVerificationRequestFromRow({
+        id: 15,
+        status: "rejected",
+        method: "manual",
+        reject_reason: "Blurry photo",
+      }),
+      {
+        id: "15",
+        status: "rejected",
+        method: "manual",
+        rejectReason: "Blurry photo",
+      },
+    );
+    assert.deepEqual(
+      activeVerificationRequestFromRow({
+        id: "16",
+        status: "awaiting_confirmation",
+        method: "email_otp",
+        reject_reason: null,
+      }),
+      {
+        id: "16",
+        status: "awaiting_confirmation",
+        method: "email_otp",
+        rejectReason: null,
+      },
+    );
   });
 });
 
