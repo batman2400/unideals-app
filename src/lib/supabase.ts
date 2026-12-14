@@ -164,8 +164,22 @@ if (!isSupabaseConfigured) {
 
 const configuredSupabaseUrl = supabaseUrl ?? "https://placeholder.supabase.co";
 
-/** Same key `createClient` derives from the project URL. */
-export const authStorageKey = `sb-${new URL(configuredSupabaseUrl).hostname.split(".")[0]}-auth-token`;
+/**
+ * Supabase names the saved session after the project-ref host. The public
+ * client URL is the vanity subdomain, which is the same project. Keep the
+ * original storage key so that hostname change does not sign everyone out.
+ */
+const VANITY_AUTH_HOST = "unideals.supabase.co";
+const VANITY_AUTH_STORAGE_KEY = "sb-swilhfvxcmdwhrzucpcr-auth-token";
+
+function authStorageKeyFor(url: string): string {
+  const host = new URL(url).hostname;
+  if (host === VANITY_AUTH_HOST) return VANITY_AUTH_STORAGE_KEY;
+  return `sb-${host.split(".")[0]}-auth-token`;
+}
+
+/** Same key `createClient` uses for the persisted session. */
+export const authStorageKey = authStorageKeyFor(configuredSupabaseUrl);
 
 export const supabase: SupabaseClient = createClient(
   configuredSupabaseUrl,
@@ -173,6 +187,7 @@ export const supabase: SupabaseClient = createClient(
   {
     auth: {
       ...(canUseNativeStorage ? { storage: getAuthStorage() } : {}),
+      storageKey: authStorageKey,
       autoRefreshToken: true,
       persistSession: canUseNativeStorage,
       flowType: "pkce",
