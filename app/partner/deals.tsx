@@ -164,7 +164,11 @@ export function PartnerDealsView({
     deleteDeal,
   } = usePartnerDeals(brandId, user?.id);
 
-  // Refresh when returning from Create Deal or Edit Deal without double-fetching on mount.
+  // Refresh when returning from Create Deal or Edit Deal. Skip the first focus
+  // because usePartnerDeals already loads on mount. The callback stays stable
+  // so a new refresh identity cannot refetch while this screen is open.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   const hasFocusedRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -172,8 +176,8 @@ export function PartnerDealsView({
         hasFocusedRef.current = true;
         return;
       }
-      void refresh();
-    }, [refresh]),
+      void refreshRef.current();
+    }, []),
   );
 
   const filtered = useMemo(() => {

@@ -37,7 +37,7 @@ interface NotificationResponseLike {
 }
 
 let didConsumeInitialResponse = false;
-let initialConsumePromise: Promise<PushTarget | null> | null = null;
+let initialConsumePromise: Promise<PushTarget | null | undefined> | null = null;
 let notificationsModule: NotificationsModule | null | undefined;
 let notificationsReady: Promise<NotificationsModule | null> | null = null;
 
@@ -271,27 +271,42 @@ function targetFromResponse(
   return targetFromPushData(data as Record<string, unknown>);
 }
 
-/** Cold-start tap. Safe to call once after auth and role are ready. */
-export async function consumeInitialPushTarget(): Promise<PushTarget | null> {
+/**
+ * Cold-start tap. Reads the launch notification without clearing it.
+ * `undefined` means the notifications module is not ready yet, so the caller
+ * should retry. `null` means there was no launch tap. A target stays available
+ * until `finishInitialPushConsume`, so a cancelled caller does not drop it.
+ */
+export async function consumeInitialPushTarget(): Promise<
+  PushTarget | null | undefined
+> {
   if (didConsumeInitialResponse || !canUsePush()) return null;
   if (initialConsumePromise) return initialConsumePromise;
 
   initialConsumePromise = (async () => {
     try {
       const Notifications = await ensureNotificationsReady();
-      if (!Notifications) return null;
-      didConsumeInitialResponse = true;
-      const target = targetFromResponse(Notifications.getLastNotificationResponse());
-      Notifications.clearLastNotificationResponse();
-      return target;
+      if (!Notifications) return undefined;
+      return targetFromResponse(Notifications.getLastNotificationResponse());
     } catch {
-      return null;
+      return undefined;
     } finally {
       initialConsumePromise = null;
     }
   })();
 
   return initialConsumePromise;
+}
+
+/** Drop the launch notification after it was opened or confirmed empty. */
+export function finishInitialPushConsume(): void {
+  if (didConsumeInitialResponse) return;
+  didConsumeInitialResponse = true;
+  void ensureNotificationsReady()
+    .then((Notifications) => {
+      Notifications?.clearLastNotificationResponse();
+    })
+    .catch(() => {});
 }
 
 export function subscribeToPushResponses(

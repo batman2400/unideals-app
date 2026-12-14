@@ -21,6 +21,7 @@ import { applyExpoUpdateIfAvailable } from "@/lib/applyExpoUpdate";
 import { handleAuthDeepLink } from "@/lib/authDeepLink";
 import {
   consumeInitialPushTarget,
+  finishInitialPushConsume,
   subscribeToPushResponses,
   type PushTarget,
 } from "@/lib/pushNotifications";
@@ -147,16 +148,22 @@ function NavigationGuard() {
     },
     [router],
   );
+  const openPushTargetRef = useRef(openPushTarget);
+  openPushTargetRef.current = openPushTarget;
 
   // Live notification taps while the app is open or backgrounded.
+  // Read the latest opener from a ref so a new router identity does not
+  // tear down the listener and drop a tap.
   useEffect(() => {
     if (isLoading || !isAuthenticated || isPasswordRecovery) return;
-    return subscribeToPushResponses(openPushTarget);
-  }, [isAuthenticated, isLoading, isPasswordRecovery, openPushTarget]);
+    return subscribeToPushResponses((target) => {
+      openPushTargetRef.current(target);
+    });
+  }, [isAuthenticated, isLoading, isPasswordRecovery]);
 
   // Cold-start tap: wait until role is resolved so role-dependent routes
-  // (e.g. brand_application) open the right screen and an effect re-run
-  // cannot cancel and discard the initial notification response.
+  // (e.g. brand_application) open the right screen. The opener is read from
+  // a ref so this effect does not re-run, cancel, and discard the response.
   useEffect(() => {
     if (isLoading || !isAuthenticated || isPasswordRecovery || !roleResolved) {
       return;
@@ -164,13 +171,15 @@ function NavigationGuard() {
 
     let cancelled = false;
     void consumeInitialPushTarget().then((initial) => {
-      if (!cancelled && initial) openPushTarget(initial);
+      if (cancelled || initial === undefined) return;
+      finishInitialPushConsume();
+      if (initial) openPushTargetRef.current(initial);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, isLoading, isPasswordRecovery, roleResolved, openPushTarget]);
+  }, [isAuthenticated, isLoading, isPasswordRecovery, roleResolved]);
 
   return (
     <Stack

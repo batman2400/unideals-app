@@ -87,6 +87,13 @@ export default function PartnerDashboardScreen() {
   }, [loadRedemptions]);
 
   // Refresh metrics when returning from Create Deal, My Deals, or Scanner.
+  // Skip the first focus because those loads already run on mount. Keep this
+  // callback stable so a new refresh identity cannot refetch while the
+  // dashboard stays open.
+  const refreshDealsRef = useRef(refreshDeals);
+  const loadRedemptionsRef = useRef(loadRedemptions);
+  refreshDealsRef.current = refreshDeals;
+  loadRedemptionsRef.current = loadRedemptions;
   const hasFocusedRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -94,9 +101,9 @@ export default function PartnerDashboardScreen() {
         hasFocusedRef.current = true;
         return;
       }
-      void refreshDeals();
-      void loadRedemptions();
-    }, [loadRedemptions, refreshDeals]),
+      void refreshDealsRef.current();
+      void loadRedemptionsRef.current();
+    }, []),
   );
 
   const onRefresh = useCallback(async () => {

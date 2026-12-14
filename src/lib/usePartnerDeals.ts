@@ -205,6 +205,7 @@ export function usePartnerDeals(
   );
 
   const metrics = useMemo(() => computePartnerDealMetrics(deals), [deals]);
+  const refresh = useCallback(() => load(true), [load]);
 
   return {
     deals,
@@ -212,7 +213,7 @@ export function usePartnerDeals(
     isLoading,
     isRefreshing,
     error,
-    refresh: () => load(true),
+    refresh,
     deleteDeal,
   };
 }
